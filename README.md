@@ -1,27 +1,33 @@
-# AetherFlow ✦
+# AetherFlow · Tidewalker ✦
 
-A bioluminescent sound bath you play with your hands. Wave a hand in front of the camera, or glide a finger across the screen, to chime floating orbs, weave glowing strings between them, and bloom mandalas of light.
+A soothing AR sound bath you play in mid-air. Your camera turns your room into a moonlit sea, and your hands bend glowing water, wake creatures of light, and fill your own sky with stars.
 
-## Play
+## Powers
 
-Open the hosted page on any phone or laptop. Choose **Begin with camera** for hand tracking, or **Touch only**.
+| Power | With your hands | With touch |
+|---|---|---|
+| Stir the light | Move a hand slowly through the air | Drag a finger |
+| Bloom | Hold an open palm still | Press and hold |
+| Gather a star | Close your fist, then open it | Double-tap |
+| Raise the tide | Lift both hands, then let them fall | Slide two fingers up |
 
-- **Sweep through orbs** to chime them. Each orb you chime links to the last one with a string you can pluck.
-- **Open your palm** to cast a mandala and swell the ambient chord. On touch, rest two fingers on the screen.
-- **Pinch** your thumb and index finger to spark a star. On touch, tap the empty sky.
-- **Keep five strings glowing** at once for a constellation bloom.
-- **Capture** a photo or a 20-second clip with sound, and share it from your phone.
+## Why come back
 
-Desktop shortcuts: `T` mood, `C` mirror/cosmos, `S` photo, `R` record, `M` mute, `H` help.
+- The moon follows the real lunar phase.
+- Every star you release stays in your sky.
+- Familiars arrive as you play: plankton, a glass jellyfish, and a manta of light. They glow brighter the more you visit.
+- Starlight unlocks new worlds: Aurora Fjord and Lantern Lagoon.
+- A one-minute breath ritual keeps your nightly streak.
+- **Send a star:** share a link, and your friend catches a star from you in their own sky.
+
+Progress is saved on each device. No accounts and no server.
 
 ## Host on GitHub Pages
 
-1. Put `index.html` at the root of a public repository.
-2. Go to **Settings → Pages**, set the source to **Deploy from a branch**, and choose `main` and `/ (root)`.
-3. After a minute, open `https://<your-username>.github.io/<repo-name>/`.
+Put `index.html` at the root of a public repo, turn on **Settings → Pages** for the `main` branch, and open `https://<username>.github.io/<repo>/`. Camera mode needs the https page.
 
-Camera mode needs HTTPS, which GitHub Pages provides. Opening the file directly from your device works in touch mode only.
+**Optional painted backdrops:** add `sky-tide.jpg`, `sky-fjord.jpg` and `sky-lagoon.jpg` next to `index.html`, and each world uses its own painting in touch mode.
 
 ## Privacy
 
-Hand tracking runs entirely in the browser using Google's MediaPipe. No video leaves the device.
+Hand tracking runs on your device with Google's MediaPipe. No video leaves the phone.
