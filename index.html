@@ -236,7 +236,7 @@
       <div id="backNote" class="back-note hidden"></div>
       <button id="enterCam" class="btn-primary">Step into the tide</button>
       <button id="enterTouch" class="btn-ghost">Play with touch</button>
-      <p class="fineprint"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg><span id="privacyText">Your camera stays on your device. Best with sound on.</span></p>
+      <p class="fineprint"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg><span id="privacyText">Prop your phone up and play in the air. The camera is never shown or uploaded. Best with sound on.</span></p>
     </div>
   </div>
 
@@ -551,7 +551,7 @@
 
     const S = {
       w: innerWidth, h: innerHeight, dpr: 1, horizon: 0, entered: false, lowPower: false, time: 0,
-      cameraOn: false, tracker: null, mirror: true,
+      cameraOn: false, tracker: null, mirror: false, noHandSince: 0, handHint: false,
       hands: new Map(), handsFresh: false,
       pointers: new Map(), lastTap: { t: 0, x: 0, y: 0 }, hover: null,
       tide: 0, tideTarget: 0, tideHist: [], crashAt: 0,
@@ -696,7 +696,9 @@
     const paintedBgs = [];
     ['sky-tide.jpg', 'sky-fjord.jpg', 'sky-lagoon.jpg'].forEach((f, i) => { const im = new Image(); im.onload = () => { paintedBgs[i] = im; if (i === save.world && sceneCv) buildScene(); }; im.onerror = () => {}; im.src = f; });
 
-    function paintedRect(img) { const s = Math.max(S.w / img.width, S.h / img.height); return { s, ox: (S.w - img.width * s) / 2, oy: (S.h - img.height * s) / 2 }; }
+    const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+    window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; tilt.tx = clamp(e.gamma / 25, -1, 1); tilt.ty = clamp(((e.beta || 0) - 55) / 25, -1, 1); });
+    function paintedRect(img) { const s = Math.max(S.w / img.width, S.h / img.height) * 1.05; return { s, ox: (S.w - img.width * s) / 2 - tilt.x * 14, oy: (S.h - img.height * s) / 2 - tilt.y * 10 }; }
     // the paintings show a full moon: shade it to tonight's real phase
     function shadePaintedMoon() {
       const wd = W(), img = paintedBgs[save.world]; if (!img || !wd.moon) return;
@@ -943,7 +945,7 @@
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: isMobile ? 640 : 1280 }, height: { ideal: isMobile ? 480 : 720 } } });
         video.srcObject = stream; await video.play();
-        S.cameraOn = true; S.mirror = true; updateCamBtn();
+        S.cameraOn = true; S.mirror = false; S.hands.clear(); updateCamBtn();
         toast('Waking the tide…', 0);
         try { await loadTracker(); toast('Raise a hand and move it slowly through the air', 4500); }
         catch (e) { console.warn(e); toast('Hand tracking couldn’t load here. Touch still works.', 4500); }
@@ -965,7 +967,12 @@
       (res.landmarks || []).forEach((lms, i) => {
         let key = (hd[i] && hd[i][0] && hd[i][0].categoryName) || `h${i}`;
         if (seen.has(key)) key += i; seen.add(key);
-        const pts = lms.map((p) => ({ x: S.w - (m.ox + p.x * m.vw * m.s), y: m.oy + p.y * m.vh * m.s }));
+        const G = 1.6;
+        const raw = S.mirror
+          ? lms.map((p) => ({ x: S.w - (m.ox + p.x * m.vw * m.s), y: m.oy + p.y * m.vh * m.s }))
+          : lms.map((p) => ({ x: S.w * (0.5 - (p.x - 0.5) * G), y: S.h * (0.5 + (p.y - 0.52) * G) }));
+        const ph = S.hands.get(key);
+        const pts = (ph && ph.pts && now - ph.seen < 220) ? raw.map((r, j) => ({ x: lerp(ph.pts[j].x, r.x, 0.55), y: lerp(ph.pts[j].y, r.y, 0.55) })) : raw;
         const wrist = pts[0];
         const palm = { x: (pts[0].x + pts[5].x + pts[9].x + pts[13].x + pts[17].x) / 5, y: (pts[0].y + pts[5].y + pts[9].y + pts[13].y + pts[17].y) / 5 };
         const scale = Math.max(24, Math.hypot(pts[9].x - wrist.x, pts[9].y - wrist.y));
@@ -1286,7 +1293,7 @@
       } else {
         const paintedBg = paintedBgs[save.world];
         if (paintedBg) { const R2 = paintedRect(paintedBg); ctx.drawImage(paintedBg, R2.ox, R2.oy, paintedBg.width * R2.s, paintedBg.height * R2.s); }
-        else ctx.drawImage(sceneCv, 0, 0, w, h);
+        else ctx.drawImage(sceneCv, -w * 0.025 - tilt.x * 14, -h * 0.025 - tilt.y * 10, w * 1.05, h * 1.05);
         if (!paintedBg) {
         // moon glitter path on the sea
         ctx.globalCompositeOperation = 'lighter';
@@ -1367,6 +1374,26 @@
       if (Math.random() < 0.25) { const p = pts[(Math.random() * pts.length) | 0]; disturb(p[0], p[1], 14 * S.tide, 20, 0.12 * S.tide); }
     }
 
+    const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+    const TIPS = [4, 8, 12, 16, 20];
+    function drawSpiritHand(h, now) {
+      const pts = h.pts, c = W().hex, spr = glow(c), sc = h.scale, fade = clamp((now - h.born) / 500, 0, 1);
+      ctx.globalAlpha = 0.3 * fade; const pg = sc * 3.4; ctx.drawImage(spr, h.palm.x - pg / 2, h.palm.y - pg / 2, pg, pg);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); for (const [a, b] of HAND_LINKS) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+      ctx.strokeStyle = c; ctx.globalAlpha = 0.2 * fade; ctx.lineWidth = Math.max(8, sc * 0.36); ctx.stroke();
+      ctx.globalAlpha = 0.18 * fade; ctx.lineWidth = Math.max(3, sc * 0.14); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.5 * fade; ctx.lineWidth = 1.2; ctx.stroke();
+      for (let j = 0; j < 21; j++) {
+        const tip = TIPS.includes(j), sz = tip ? sc * (0.55 + 0.08 * Math.sin(now * 0.006 + j)) : sc * 0.2;
+        ctx.globalAlpha = (tip ? 0.9 : 0.55) * fade; ctx.drawImage(spr, pts[j].x - sz / 2, pts[j].y - sz / 2, sz, sz);
+      }
+      if (Math.random() < 0.55 && S.spray.length < 500) {
+        const p = pts[TIPS[(Math.random() * 5) | 0]];
+        S.spray.push({ x: p.x + rand(-3, 3), y: p.y + rand(-3, 3), vx: rand(-12, 12), vy: rand(-30, -8), life: 1, decay: rand(0.7, 1.2), size: rand(0.8, 1.8), c: Math.random() < 0.5 ? '#ffffff' : c, float: true });
+      }
+    }
+
     function drawEffects(dt, now) {
       ctx.globalCompositeOperation = 'lighter';
       // rings
@@ -1405,7 +1432,8 @@
       for (const h of S.hands.values()) {
         if (!h.pts || now - h.seen > 350) continue;
         const spr = glow(W().hex);
-        for (const j of [4, 8, 12, 16, 20]) { const p = h.pts[j], s = j === 8 ? 26 : 16; ctx.globalAlpha = 0.8; ctx.drawImage(spr, p.x - s / 2, p.y - s / 2, s, s); }
+        if (S.mirror) { for (const j of [4, 8, 12, 16, 20]) { const p = h.pts[j], s = j === 8 ? 26 : 16; ctx.globalAlpha = 0.8; ctx.drawImage(spr, p.x - s / 2, p.y - s / 2, s, s); } }
+        else drawSpiritHand(h, now);
         if (h.still > 0.15 && !h.gathering) { const k = clamp(h.still / 0.75, 0, 1); ctx.strokeStyle = W().hex; ctx.globalAlpha = 0.6 * k; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.palm.x, h.palm.y, h.scale * 1.6, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
         if (h.gathering) {
           const r = 10 + h.power * 28 + Math.sin(now * 0.02) * 3;
@@ -1432,7 +1460,12 @@
         perfSum += raw; perfN++;
         if (perfN >= 150) { if (perfSum / perfN > 1 / 36) { S.lowPower = true; resize(); spawnPlankton(); } perfSum = 0; perfN = 0; }
       }
+      tilt.x = lerp(tilt.x, tilt.tx, clamp(dt * 2.5, 0, 1)); tilt.y = lerp(tilt.y, tilt.ty, clamp(dt * 2.5, 0, 1));
       trackHands(now);
+      if (S.tracker && S.cameraOn && !S.handHint) {
+        if (S.hands.size) S.noHandSince = now; else if (!S.noHandSince) S.noHandSince = now;
+        else if (now - S.noHandSince > 7000) { S.handHint = true; toast('Prop your phone up, lean back a little and raise a hand in front of it', 5000); }
+      }
       let target = Math.max(updateHands(dt, now), updatePointers(now));
       if (S.ritual) target = Math.max(target, ritualTarget(dt));
       const prev = S.tide;
@@ -1611,10 +1644,11 @@
     // ------------------------------------------------------------------------
     let wake = null;
     async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (_) {} }
-    function updateCamBtn() { $('camBtn').classList.toggle('on', S.cameraOn && S.mirror); $('camBtn').setAttribute('aria-label', S.cameraOn ? (S.mirror ? 'Hide camera view' : 'Show camera view') : 'Turn on camera'); }
+    function updateCamBtn() { $('camBtn').classList.toggle('on', S.cameraOn); $('camBtn').setAttribute('aria-label', S.cameraOn ? (S.mirror ? 'Hide yourself' : 'Show yourself') : 'Play with your hands'); }
 
     function enter(useCamera) {
       if (S.entered) return; S.entered = true;
+      try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (_) {}
       const today = dayKey(), newNight = !save.nights.includes(today);
       if (newNight) { save.nights.push(today); if (save.nights.length > 400) save.nights.shift(); persist(); }
       sound.init(W());
@@ -1632,7 +1666,7 @@
     }
     $('enterCam').addEventListener('click', () => enter(true));
     $('enterTouch').addEventListener('click', () => enter(false));
-    $('camBtn').addEventListener('click', () => { sound.resume(); if (!S.cameraOn) { startCamera(); return; } S.mirror = !S.mirror; updateCamBtn(); toast(S.mirror ? 'You are in the tide' : 'Painted sea · hands still work', 2000); });
+    $('camBtn').addEventListener('click', () => { sound.resume(); if (!S.cameraOn) { startCamera(); return; } S.mirror = !S.mirror; S.hands.clear(); updateCamBtn(); toast(S.mirror ? 'Mirror view: you can see yourself' : 'Spirit view: your hands are light', 2200); });
     $('muteBtn').addEventListener('click', () => { sound.resume(); const m = !sound.muted; sound.setMuted(m); $('soundOn').classList.toggle('hidden', m); $('soundOff').classList.toggle('hidden', !m); });
     $('helpBtn').addEventListener('click', () => openSheet('helpSheet'));
     $('worldBtn').addEventListener('click', () => { renderWorlds(); openSheet('worldsSheet'); });
@@ -1660,6 +1694,7 @@
     else if (save.nights.length) { $('backNote').classList.remove('hidden'); $('backNote').textContent = `Welcome back · ${save.stars.length} stars are waiting in your sky`; }
     if (!canCamera) { $('enterCam').classList.add('hidden'); $('enterTouch').className = 'btn-primary'; $('enterTouch').textContent = 'Step into the tide'; $('privacyText').textContent = 'Hand mode needs the hosted https page. Touch works here.'; }
 
+    if (location.search.includes('debug')) window.__tw = { S };
     resize(); applyWorld(); updateStats(); spawnPlankton();
     requestAnimationFrame(frame);
   }
