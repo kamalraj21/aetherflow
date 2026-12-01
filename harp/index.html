@@ -49,7 +49,7 @@
     @media (max-width: 420px) { .guide { top: calc(max(12px, var(--st)) + 50px); left: 12px; transform: none; max-width: calc(100vw - 24px); } }
 
     .chords { position: fixed; left: 10px; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 8px; }
-    .chords button { width: 52px; height: 52px; border-radius: 16px; border: 1px solid rgba(103,232,249,.28); background: rgba(8,22,40,.6); font-size: 16px; font-weight: 700; transition: transform .12s var(--ease), background .2s, border-color .2s; }
+    .chords button { width: clamp(40px, calc((100dvh - 230px) / 5 - 8px), 52px); height: clamp(40px, calc((100dvh - 230px) / 5 - 8px), 52px); border-radius: 16px; border: 1px solid rgba(103,232,249,.28); background: rgba(8,22,40,.6); font-size: 16px; font-weight: 700; transition: transform .12s var(--ease), background .2s, border-color .2s; }
     .chords button:active { transform: scale(.93); }
     .chords button.on { background: var(--c); color: #02101c; border-color: transparent; box-shadow: 0 0 18px rgba(103,232,249,.6); }
     .chords button.next { animation: nudge 1s ease-in-out infinite; border-color: #fff; }
@@ -193,7 +193,7 @@
       guitar: {
         name: 'Guitar', sub: '6 strings · tap a chord, then strum', kind: 'guitar', base: [40, 45, 50, 55, 59, 64],
         scale: [40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76],
-        chords: { G: [43, 47, 50, 55, 59, 67], C: [null, 48, 52, 55, 60, 64], D: [null, null, 50, 57, 62, 66], Em: [40, 47, 52, 55, 59, 64], Am: [null, 45, 52, 57, 60, 64] },
+        chords: { G: [43, 47, 50, 55, 59, 67], C: [40, 48, 52, 55, 60, 64], D: [42, 45, 50, 57, 62, 66], Em: [40, 47, 52, 55, 59, 64], Am: [40, 45, 52, 57, 60, 64] },
         tunes: [{ name: 'Four-chord strum', type: 'chords', seq: ['G', 'D', 'Em', 'C', 'G', 'D', 'Em', 'C'] }]
       },
       harp: {
