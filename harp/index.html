@@ -685,7 +685,7 @@
         let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [capFile] })); } catch (_) {}
         $('capShare').classList.toggle('hidden', !ok);
       };
-      rec.start(250); recStart = performance.now(); $('recBtn').classList.add('on');
+      rec.start(); recStart = performance.now(); // one continuous file: chunked mp4 from Safari only plays its first piece $('recBtn').classList.add('on');
       recTimer = setInterval(() => { const k = (performance.now() - recStart) / 1000 / MAX_CLIP; $('recArc').setAttribute('stroke-dashoffset', String(188.5 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
     });
     function saveCap() { if (!capUrl) return; const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
