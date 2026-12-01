@@ -37,6 +37,11 @@
     .inst-chip svg { width: 14px; height: 14px; opacity: .7; }
     .menu-btn { position: fixed; top: max(8px, calc(var(--st) - 4px)); right: 6px; z-index: 10; width: 48px; height: 48px; border: 0; background: transparent; display: grid; place-items: center; color: var(--text); opacity: .85; }
     .menu-btn svg { width: 22px; height: 22px; }
+    .air-btn { position: fixed; top: calc(max(8px, calc(var(--st) - 4px)) + 6px); right: 54px; z-index: 10; height: 36px; padding: 0 12px 0 9px; border-radius: 999px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text); border: 1px solid rgba(103,232,249,.55); box-shadow: 0 0 18px rgba(103,232,249,.25); animation: airGlow 2.6s ease-in-out infinite; }
+    .air-btn svg { width: 18px; height: 18px; color: var(--c); }
+    .air-btn.on { background: rgba(103,232,249,.18); animation: none; box-shadow: 0 0 22px rgba(103,232,249,.5); }
+    @keyframes airGlow { 50% { box-shadow: 0 0 26px rgba(103,232,249,.55); } }
+    body.guiding .air-btn { display: none; }
     .hands { position: fixed; top: calc(max(12px, var(--st)) + 58px); left: 16px; z-index: 10; font-size: 10px; letter-spacing: .16em; color: var(--muted); display: flex; align-items: center; gap: 7px; pointer-events: none; }
     .hands i { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
     .hands.on i { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
@@ -138,6 +143,7 @@
 
   <div class="hud"><div class="a mono">AETHERFLOW</div><button class="inst-chip mono" id="instChip"><span id="instName">GUITAR</span><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 9l6 6 6-6"/></svg></button></div>
   <div id="hands" class="hands mono hidden"><i></i><span id="handsText">SHOW A HAND</span></div>
+  <button id="airBtn" class="air-btn glassy" aria-label="Play with your hands in the air"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg><span id="airBtnText">Air</span></button>
   <button id="menuBtn" class="menu-btn" aria-label="Menu"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div id="guide" class="guide glassy hidden"><b id="guideName"></b><span id="guideStep" class="mono"></span><button id="guideExit">Exit</button></div>
   <div id="chords" class="chords hidden"></div>
@@ -165,7 +171,7 @@
     <div class="chips" id="chips"></div>
   </div>
 
-  <div id="offer" class="offer glassy"><b>Try it in the air</b><button class="go" id="offerGo">Show me</button><button class="x" id="offerX" aria-label="Not now">×</button></div>
+  <div id="offer" class="offer glassy"><b>Now try it in the air ✋</b><button class="go" id="offerGo">Try</button><button class="x" id="offerX" aria-label="Not now">×</button></div>
 
   <div id="picker" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
     <div class="card">
@@ -190,7 +196,7 @@
       <p>Your front camera lets your real hands touch the strings. Here's exactly what it does:</p>
       <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg><span>It only looks for where your hands are. It doesn't recognise faces.</span></div>
       <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.5 10.677a2 2 0 002.823 2.823M7.362 7.561C5.68 8.74 4.279 10.42 3 12c1.889 2.991 5.282 6 9 6 1.55 0 3.043-.523 4.395-1.35M12 6c4.008 0 6.701 3.158 9 6a15.66 15.66 0 01-1.078 1.5"/></svg><span>Nothing is recorded, saved or sent anywhere. The video never leaves this phone.</span></div>
-      <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg><span>You can switch back to touch at any time from the menu.</span></div>
+      <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg><span>You can switch back to touch at any time by tapping Air.</span></div>
       <p style="margin:10px 0 0;font-size:13px">Tip: lean your phone against something at chest height and step back a little.</p>
       <button class="btn primary" id="trustYes">Turn on air mode</button>
       <button class="btn" id="trustNo">Keep using touch</button>
@@ -606,7 +612,7 @@
       const col = noteColor(st.midi);
       spark(x, y, 5 + vel * 7, 0.8 + vel * 0.6, col); S.rings.push({ x, y, r: 4, a: 0.7, c: col }); wash(st.midi, x, y, vel);
       if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(5); } catch (_) {} }
-      if (source !== 'demo') { S.plays++; onPlayed(st); const k = source === 'touch' ? 'touch' : 'air'; plays[k]++; if (!firstPlay) { firstPlay = true; Track.ev('first_play', { source: k, secs: Math.round((performance.now() - sess0) / 1000) }); } }
+      if (source !== 'demo') { S.plays++; onPlayed(st); const k = source === 'touch' ? 'touch' : 'air'; plays[k]++; if (k === 'touch' && plays.touch === 10) showOffer(); if (!firstPlay) { firstPlay = true; Track.ev('first_play', { source: k, secs: Math.round((performance.now() - sess0) / 1000) }); } }
     }
     function spark(x, y, n, p = 1, c = C) {
       if (S.sparks.length > 400) return;
@@ -837,6 +843,7 @@
       $('airToggle').textContent = S.air ? 'Turn off' : 'Turn on';
       $('airState').textContent = S.air ? 'On · camera stays on this phone' : 'Off · play with touch';
       if (!S.air) showHands(false, false, '');
+      $('airBtn').classList.toggle('on', S.air); $('airBtnText').textContent = S.air ? 'Air on' : 'Air';
     }
     function camMap() { const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return null; const s = Math.max(S.w / vw, S.h / vh); return { vw, vh, s, ox: (S.w - vw * s) / 2, oy: (S.h - vh * s) / 2 }; }
     function trackHands(now) {
@@ -1085,8 +1092,10 @@
     });
     $('undoBtn').addEventListener('click', () => { const live = S.strings.filter((s) => !s.dying); if (live.length) removeString(live[live.length - 1]); });
     $('guideExit').addEventListener('click', () => { S.guide = null; endGuideUI(); refreshHint(); });
-    $('trustYes').addEventListener('click', () => { closeAll(); Track.ev('camera_yes'); airOn(); });
-    $('trustNo').addEventListener('click', () => { closeAll(); Track.ev('camera_no'); });
+    function afterTrust() { if (!save.inst) { renderPicker(); open('picker'); } }
+    $('trustYes').addEventListener('click', () => { closeAll(); Track.ev('camera_yes'); airOn(); afterTrust(); });
+    $('airBtn').addEventListener('click', () => { stopDemo(); $('offer').classList.remove('show'); if (S.air) { airOff(); refreshHint(); } else { Track.ev('camera_prompt', { from: 'button' }); open('trust'); } });
+    $('trustNo').addEventListener('click', () => { closeAll(); Track.ev('camera_no'); afterTrust(); });
     $('airToggle').addEventListener('click', () => { if (!S.air) Track.ev('camera_prompt', { from: 'menu' }); if (S.air) { airOff(); closeAll(); refreshHint(); } else open('trust'); });
     $('soundToggle').addEventListener('click', () => { Sound.init(); Sound.setMuted(!Sound.muted); $('soundToggle').textContent = Sound.muted ? 'Off' : 'On'; });
     $('droneToggle').addEventListener('click', () => { save.drone = !save.drone; persist(); $('droneToggle').textContent = save.drone ? 'On' : 'Off'; });
@@ -1094,8 +1103,9 @@
     $('resetBtn').addEventListener('click', () => { closeAll(); save.layouts.custom = []; save.custom = null; persist(); loadInstrument('custom', true); setMode('build'); });
     function maybeOffer() {
       if (S.offered || S.air || !canCamera) return; S.offered = true;
-      setTimeout(() => { if (!S.air && !S.demo && !S.guide && !document.querySelector('.sheet:not(.hidden)')) $('offer').classList.add('show'); }, 45000);
+      setTimeout(showOffer, 20000);
     }
+    function showOffer() { if (S.offerShown || S.air || !canCamera || S.demo || S.guide || S.mode === 'build' || document.querySelector('.sheet:not(.hidden)')) return; S.offerShown = true; $('offer').classList.add('show'); setTimeout(() => $('offer').classList.remove('show'), 12000); }
     $('offerGo').addEventListener('click', () => { $('offer').classList.remove('show'); Track.ev('camera_prompt', { from: 'offer' }); open('trust'); });
     $('offerX').addEventListener('click', () => $('offer').classList.remove('show'));
 
@@ -1277,8 +1287,9 @@
     Track.ev('app_open', { returning: !!save.inst });
     let sess0 = performance.now(), plays = { touch: 0, air: 0 }, firstPlay = false, mins = 0;
     setInterval(() => { if (document.hidden) return; mins++; Track.ev('session_ping', { minute: mins, touch_plays: plays.touch, air_plays: plays.air, strings: S.strings.filter((x) => !x.dying).length }); }, 60000);
-    if (save.inst && INSTS[save.inst]) { loadInstrument(save.inst); setTimeout(() => refreshHint(), 900); maybeOffer(); }
-    else { save.inst = null; renderPicker(); open('picker'); }
+    const airLink = /[?&]air\b/.test(location.search) && canCamera;
+    if (save.inst && INSTS[save.inst]) { loadInstrument(save.inst); setTimeout(() => refreshHint(), 900); if (airLink) setTimeout(() => { Track.ev('camera_prompt', { from: 'link' }); open('trust'); }, 700); else maybeOffer(); }
+    else { save.inst = null; if (airLink) { Track.ev('camera_prompt', { from: 'link' }); open('trust'); } else { renderPicker(); open('picker'); } }
     requestAnimationFrame(frame);
   }
   </script>
