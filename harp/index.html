@@ -204,7 +204,7 @@
       <div class="row" id="droneRow"><div>Tanpura drone<small>A soft drone under the sitar</small></div><button class="pill-btn" id="droneToggle">On</button></div>
       <div class="row"><div>Show me how<small>Replay the demo for this instrument</small></div><button class="pill-btn" id="demoBtn">Play demo</button></div>
       <div class="row" id="resetRow"><div>Clear my strings<small>Start your own instrument again</small></div><button class="pill-btn" id="resetBtn">Clear</button></div>
-      <p style="margin:14px 0 0;font-size:12.5px">Air mode only tracks hand positions on this phone. Nothing is recorded or uploaded. · <a href="../">Tidewalker, the calm mode</a></p>
+      <p style="margin:14px 0 0;font-size:12.5px">Air mode only tracks hand positions on this phone. Nothing is recorded or uploaded. Anonymous usage counts, like which instrument you open, help improve the app. They never include camera, sound or video. · <a href="../">Tidewalker, the calm mode</a></p>
       <button class="btn" data-close>Close</button>
     </div>
   </div>
@@ -413,7 +413,7 @@
       if (live.some((s) => s.base === m && !s.free)) return;
       if (live.length >= 12) { hint('That’s 12 strings, the most that fit. Remove one first.', 2500); return; }
       const t = layoutCustom([...live.filter((s) => !s.free).map((s) => s.base), m]).find((p) => p.midi === m);
-      const st = makeString(t); relayout(); persist(); updateBar();
+      const st = makeString(t); relayout(); persist(); updateBar(); if (!S.demo) Track.ev('string_add', { method: 'tray', note: m });
       Sound.pluck(hz(m), 0.6, 0, I().kind); st.amp = 6; st.pulses.push({ u: 0.5, life: 1 }); wash(m, S.w / 2, (t.y1 + t.y2) / 2 * S.h);
     }
     function removeNote(m) { const st = S.strings.find((s) => !s.dying && s.base === m && !s.free) || S.strings.find((s) => !s.dying && s.base === m); if (st) removeString(st); }
@@ -455,7 +455,7 @@
       if (S.strings.filter((s) => !s.dying).length >= 12) { hint('That’s 12 strings, the most that fit. Remove one first.', 2500); k.locked = true; return; }
       const cx = (v) => clamp(v / S.w, 0.04, 0.96), cy = (v) => clamp(v / S.h, 0.14, 0.7);
       const st = makeString({ x1: cx(k.a.x), y1: cy(k.a.y), x2: cx(k.b.x), y2: cy(k.b.y), midi: k.note, w: 1.3, free: true });
-      st.born = 0; st.amp = 10; st.pulses.push({ u: 0.5, life: 1 });
+      st.born = 0; st.amp = 10; st.pulses.push({ u: 0.5, life: 1 }); Track.ev('string_add', { method: k.src === 'air' ? 'air' : 'touch', note: k.note });
       Sound.pluck(hz(k.note), 0.8, ((k.a.x + k.b.x) / S.w) - 1, I().kind);
       const col = noteColor(k.note), mx = (k.a.x + k.b.x) / 2, my = (k.a.y + k.b.y) / 2;
       for (let i = 0; i < 24; i++) { const u = Math.random(); spark(lerp(k.a.x, k.b.x, u), lerp(k.a.y, k.b.y, u), 1, 1.4, col); }
@@ -514,6 +514,7 @@
     let loadToken = 0;
     function loadInstrument(key, fresh = false) {
       const token = ++loadToken;
+      if (save.inst !== key || !loadToken) Track.ev('instrument_open', { inst: key, fresh });
       save.inst = key; S.strings = []; S.chord = null; S.guide = null; endGuideUI();
       applyCustomMeta();
       const saved = fresh ? [] : (save.layouts.custom || []);
@@ -605,7 +606,7 @@
       const col = noteColor(st.midi);
       spark(x, y, 5 + vel * 7, 0.8 + vel * 0.6, col); S.rings.push({ x, y, r: 4, a: 0.7, c: col }); wash(st.midi, x, y, vel);
       if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(5); } catch (_) {} }
-      if (source !== 'demo') { S.plays++; onPlayed(st); }
+      if (source !== 'demo') { S.plays++; onPlayed(st); const k = source === 'touch' ? 'touch' : 'air'; plays[k]++; if (!firstPlay) { firstPlay = true; Track.ev('first_play', { source: k, secs: Math.round((performance.now() - sess0) / 1000) }); } }
     }
     function spark(x, y, n, p = 1, c = C) {
       if (S.sparks.length > 400) return;
@@ -615,7 +616,7 @@
 
     // Learn a tune
     function startTune(t) {
-      closeAll(); stopDemo(); setMode('play', true); S.guide = { ...t, i: 0, strums: 0 };
+      closeAll(); stopDemo(); setMode('play', true); S.guide = { ...t, i: 0, strums: 0 }; Track.ev('tune_start', { tune: t.name });
       document.body.classList.add('guiding'); $('guide').classList.remove('hidden'); $('guideName').textContent = t.name;
       if (t.type === 'chords') selectChord(null);
       updateGuideUI();
@@ -629,7 +630,7 @@
     }
     function endGuideUI() { document.body.classList.remove('guiding'); $('guide').classList.add('hidden'); document.querySelectorAll('#chords button').forEach((b) => b.classList.remove('next')); }
     function finishTune() {
-      const name = S.guide.name; S.guide = null; endGuideUI();
+      const name = S.guide.name; S.guide = null; endGuideUI(); Track.ev('tune_done', { tune: name });
       for (const st of S.strings) { const { ax, ay, bx, by } = P(st); for (let i = 0; i < 8; i++) { const u = Math.random(); spark(lerp(ax, bx, u), lerp(ay, by, u), 2, 1.2); } }
       S.strings.filter((s) => !s.dying && !s.muted).forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 60));
       hint(`You played “${name}”. Now play freely, or record it.`, 5000);
@@ -689,7 +690,7 @@
     }
     function startDemo() {
       if (!S.strings.filter((s) => !s.dying).length && save.inst !== 'custom') return;
-      S.demo = { steps: demoSteps(save.inst), i: 0, t0: performance.now(), trail: [], prev: null };
+      S.demo = { steps: demoSteps(save.inst), i: 0, t0: performance.now(), trail: [], prev: null }; Track.ev('demo_start');
     }
     function stopDemo() { if (!S.demo) return; S.demo = null; S.sides.delete('ghost'); save.demo[save.inst] = true; persist(); setTimeout(() => refreshHint(4000), 200); }
     function runDemo(now) {
@@ -754,7 +755,7 @@
       $('chords').classList.toggle('hidden', !I().chords || m !== 'play');
       if (!quiet) refreshHint(5000);
     }
-    $('editBtn').addEventListener('click', () => { Sound.init(); stopDemo(); setMode('build'); });
+    $('editBtn').addEventListener('click', () => { Sound.init(); stopDemo(); setMode('build'); Track.ev('build_open'); });
     $('doneBtn').addEventListener('click', () => {
       Sound.init(); stopDemo(); setMode('play', true);
       const live = S.strings.filter((s) => !s.dying).sort((a, b) => b.base - a.base);
@@ -825,10 +826,10 @@
         if (!S.tracker) {
           showHands(true, false, 'LOADING HAND TRACKING');
           try { await loadTracker(); }
-          catch (e) { console.warn(e); airOff(); hint('Hand tracking couldn’t load. Check your connection and try again.', 4500); return; }
+          catch (e) { console.warn(e); Track.ev('tracker_fail'); airOff(); hint('Hand tracking couldn’t load. Check your connection and try again.', 4500); return; }
         }
-        showHands(true, false, 'SHOW A HAND'); refreshHint(6000); updateBar();
-      } catch (e) { console.warn(e); airOff(); hint('The camera didn’t start, so keep playing with touch.', 3500); }
+        showHands(true, false, 'SHOW A HAND'); refreshHint(6000); updateBar(); Track.ev('air_on');
+      } catch (e) { console.warn(e); Track.ev('camera_fail', { err: (e && e.name) || 'error' }); airOff(); hint('The camera didn’t start, so keep playing with touch.', 3500); }
     }
     function airOff() { S.air = false; S.cameraOn = false; S.hands.clear(); const st = video.srcObject; if (st) st.getTracks().forEach((t) => t.stop()); video.srcObject = null; updateAirUI(); }
     function showHands(visible, on, text) { $('hands').classList.toggle('hidden', !visible); $('hands').classList.toggle('on', on); $('handsText').textContent = text; }
@@ -862,7 +863,7 @@
         h.pts = pts; h.scale = scale; h.seen = now; h.pp = pp;
       });
       for (const [k, h] of S.hands) if (!seen.has(k) && now - h.seen > 300) { S.hands.delete(k); S.sides.delete(k + 8); S.sides.delete(k + 12); }
-      showHands(true, S.hands.size > 0, S.hands.size ? 'HANDS TRACKED' : 'SHOW A HAND');
+      showHands(true, S.hands.size > 0, S.hands.size ? 'HANDS TRACKED' : 'SHOW A HAND'); if (S.hands.size && !S.handSeen) { S.handSeen = true; Track.ev('hand_seen'); }
     }
 
     // Rendering
@@ -1076,7 +1077,7 @@
     $('remixBtn').addEventListener('click', () => {
       Sound.init(); stopDemo(); S.guide = null; endGuideUI();
       const src = I(), live = S.strings.filter((s) => !s.dying);
-      save.custom = { kind: src.kind, scale: src.scale, sargam: !!src.sargam, from: src.name };
+      save.custom = { kind: src.kind, scale: src.scale, sargam: !!src.sargam, from: src.name }; Track.ev('remix', { from: save.inst });
       save.layouts.custom = [...new Set(live.map((s) => s.base))];
       save.demo.custom = true;
       loadInstrument('custom'); setMode('build', true);
@@ -1084,9 +1085,9 @@
     });
     $('undoBtn').addEventListener('click', () => { const live = S.strings.filter((s) => !s.dying); if (live.length) removeString(live[live.length - 1]); });
     $('guideExit').addEventListener('click', () => { S.guide = null; endGuideUI(); refreshHint(); });
-    $('trustYes').addEventListener('click', () => { closeAll(); airOn(); });
-    $('trustNo').addEventListener('click', closeAll);
-    $('airToggle').addEventListener('click', () => { if (S.air) { airOff(); closeAll(); refreshHint(); } else open('trust'); });
+    $('trustYes').addEventListener('click', () => { closeAll(); Track.ev('camera_yes'); airOn(); });
+    $('trustNo').addEventListener('click', () => { closeAll(); Track.ev('camera_no'); });
+    $('airToggle').addEventListener('click', () => { if (!S.air) Track.ev('camera_prompt', { from: 'menu' }); if (S.air) { airOff(); closeAll(); refreshHint(); } else open('trust'); });
     $('soundToggle').addEventListener('click', () => { Sound.init(); Sound.setMuted(!Sound.muted); $('soundToggle').textContent = Sound.muted ? 'Off' : 'On'; });
     $('droneToggle').addEventListener('click', () => { save.drone = !save.drone; persist(); $('droneToggle').textContent = save.drone ? 'On' : 'Off'; });
     $('demoBtn').addEventListener('click', () => { closeAll(); S.guide = null; endGuideUI(); setTimeout(startDemo, 300); });
@@ -1095,7 +1096,7 @@
       if (S.offered || S.air || !canCamera) return; S.offered = true;
       setTimeout(() => { if (!S.air && !S.demo && !S.guide && !document.querySelector('.sheet:not(.hidden)')) $('offer').classList.add('show'); }, 45000);
     }
-    $('offerGo').addEventListener('click', () => { $('offer').classList.remove('show'); open('trust'); });
+    $('offerGo').addEventListener('click', () => { $('offer').classList.remove('show'); Track.ev('camera_prompt', { from: 'offer' }); open('trust'); });
     $('offerX').addEventListener('click', () => $('offer').classList.remove('show'));
 
     // Rebuild a fragmented MP4 (what MediaRecorder writes) into a standard one with the full duration up front,
@@ -1184,6 +1185,31 @@
       return cat(ftyp, buildMoov(mdatStart), be(mdatBody.length + 8, 4), new TextEncoder().encode('mdat'), mdatBody);
     }
 
+
+    // Analytics: anonymous usage events only (PostHog, same project as Koi Sanctuary). Never camera, audio or video data.
+    const Track = (() => {
+      const KEY = 'phc_qvT5xoz3HGiGB9ZUPyHTYr3Sq4skZRmHdCJeWZnkVXga', HOST = 'https://us.i.posthog.com';
+      const off = /debug/.test(location.search) || !/github\.io$/.test(location.hostname);
+      const caps = { string_add: 30, session_ping: 20, tune_start: 10, chord: 0 }, counts = {}, queue = [];
+      let ready = false;
+      const q = new URLSearchParams(location.search), ref = q.get('ref') || q.get('utm_source') || (document.referrer ? (() => { try { return new URL(document.referrer).hostname; } catch (_) { return 'other'; } })() : 'direct');
+      const base = { app: 'air_instruments', ref, device: /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop' };
+      function send(n, p) { try { window.posthog.capture(n, p); } catch (_) {} }
+      function ev(n, p = {}) {
+        counts[n] = (counts[n] || 0) + 1; if (caps[n] !== undefined && counts[n] > caps[n]) return;
+        const m = { ...base, inst: save.inst || 'none', air: !!S.air, ...p };
+        if (/analytics/.test(location.search)) console.log('[track]', n, JSON.stringify(m));
+        if (off) return; if (ready) send(n, m); else if (queue.length < 50) queue.push([n, m]);
+      }
+      if (!off) {
+        const sc = document.createElement('script'); sc.async = true; sc.crossOrigin = 'anonymous'; sc.src = 'https://us-assets.i.posthog.com/static/array.js';
+        sc.onload = () => { try { window.posthog.init(KEY, { api_host: HOST, persistence: 'localStorage', person_profiles: 'always', autocapture: false, capture_pageview: true, disable_session_recording: true,
+          loaded: (ph) => { ph.register({ app: 'air_instruments' }); ready = true; queue.splice(0).forEach(([n, m]) => send(n, m)); } }); } catch (_) {} };
+        document.head.appendChild(sc);
+      }
+      return { ev };
+    })();
+
     // Record & share
     let rec = null, chunks = [], recTimer = null, recStart = 0, recTracks = [], capFile = null, capUrl = null;
     function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
@@ -1203,6 +1229,7 @@
         $('recBtn').classList.remove('on'); $('recArc').setAttribute('stroke-dashoffset', '175.9');
         const type = (rec.mimeType || mime || 'video/webm').split(';')[0]; let blob = new Blob(chunks, { type }); rec = null;
         if (!blob.size) return;
+        Track.ev('rec_done', { secs: Math.round((performance.now() - recStart) / 1000) });
         if (type.includes('mp4')) { try { const flat = flattenMp4(await blob.arrayBuffer()); if (flat) blob = new Blob([flat], { type }); } catch (_) {} }
         const name = `air-${save.inst}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
         open('cap'); capFile = new File([blob], name, { type }); capUrl = URL.createObjectURL(blob);
@@ -1210,12 +1237,12 @@
         let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [capFile] })); } catch (_) {}
         $('capShare').classList.toggle('hidden', !ok);
       };
-      $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
+      $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); Track.ev('rec_start'); $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
       recTimer = setInterval(() => { const sec = (performance.now() - recStart) / 1000, k = sec / MAX_CLIP; $('recTime').textContent = `● ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; if (!warned && MAX_CLIP - sec < 15) { warned = true; hint('15 seconds of recording left', 2500); } $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
     });
-    function saveCap() { if (!capUrl) return; const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
+    function saveCap() { if (!capUrl) return; Track.ev('clip_save'); const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
     $('capSave').addEventListener('click', saveCap);
-    $('capShare').addEventListener('click', async () => { try { await navigator.share({ files: [capFile], title: 'Air Instruments', text: `I played a ${I().name.toLowerCase()} made of light ✦ ${location.origin}${location.pathname}` }); } catch (e) { if (e && e.name !== 'AbortError') saveCap(); } });
+    $('capShare').addEventListener('click', async () => { Track.ev('clip_share_tap'); try { await navigator.share({ files: [capFile], title: 'Air Instruments', text: `I played a ${I().name.toLowerCase()} made of light ✦ ${location.origin}${location.pathname}?ref=clip` }); Track.ev('clip_shared'); } catch (e) { if (e && e.name !== 'AbortError') saveCap(); } });
 
     // Loop & lifecycle
     let last = performance.now();
@@ -1247,6 +1274,9 @@
     if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo };
 
     resize();
+    Track.ev('app_open', { returning: !!save.inst });
+    let sess0 = performance.now(), plays = { touch: 0, air: 0 }, firstPlay = false, mins = 0;
+    setInterval(() => { if (document.hidden) return; mins++; Track.ev('session_ping', { minute: mins, touch_plays: plays.touch, air_plays: plays.air, strings: S.strings.filter((x) => !x.dying).length }); }, 60000);
     if (save.inst && INSTS[save.inst]) { loadInstrument(save.inst); setTimeout(() => refreshHint(), 900); maybeOffer(); }
     else { save.inst = null; renderPicker(); open('picker'); }
     requestAnimationFrame(frame);
