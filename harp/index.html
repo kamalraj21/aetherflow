@@ -1098,6 +1098,92 @@
     $('offerGo').addEventListener('click', () => { $('offer').classList.remove('show'); open('trust'); });
     $('offerX').addEventListener('click', () => $('offer').classList.remove('show'));
 
+    // Rebuild a fragmented MP4 (what MediaRecorder writes) into a standard one with the full duration up front,
+    // so apps like WhatsApp that read only the header see the whole clip.
+    function flattenMp4(ab) {
+      const d = new DataView(ab), u8 = new Uint8Array(ab);
+      const u32 = (o) => d.getUint32(o), typ = (o) => String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
+      function kids(s, e) {
+        const out = [];
+        while (s + 8 <= e) {
+          let sz = u32(s), h = 8; const t = typ(s + 4);
+          if (sz === 1) { sz = Number(d.getBigUint64(s + 8)); h = 16; } else if (sz === 0) sz = e - s;
+          if (sz < h || s + sz > e) break;
+          out.push({ t, s, b: s + h, e: s + sz }); s += sz;
+        }
+        return out;
+      }
+      const find = (l, t) => l.find((x) => x.t === t), sub = (x) => kids(x.b, x.e), raw = (x) => u8.subarray(x.s, x.e);
+      const top = kids(0, u8.length), moov = find(top, 'moov');
+      if (!moov || !top.some((x) => x.t === 'moof')) return null;
+      const mk = sub(moov), mvhd = find(mk, 'mvhd'), mvTS = u32(mvhd.b + (u8[mvhd.b] === 1 ? 20 : 12));
+      const trex = {}; const mvex = find(mk, 'mvex');
+      if (mvex) for (const x of sub(mvex)) if (x.t === 'trex') trex[u32(x.b + 4)] = { dur: u32(x.b + 12), size: u32(x.b + 16), flags: u32(x.b + 20) };
+      const tracks = {};
+      for (const tk of mk.filter((x) => x.t === 'trak')) {
+        const tl = sub(tk), tkhd = find(tl, 'tkhd'), id = u32(tkhd.b + (u8[tkhd.b] === 1 ? 20 : 12));
+        const mdia = find(tl, 'mdia'), ml = sub(mdia), mdhd = find(ml, 'mdhd'), minf = find(ml, 'minf'), nl = sub(minf);
+        tracks[id] = { id, tkhd, mdhd, hdlr: find(ml, 'hdlr'), head: nl.find((x) => /^(vmhd|smhd|nmhd|sthd)$/.test(x.t)), dinf: find(nl, 'dinf'),
+          stsd: find(sub(find(nl, 'stbl')), 'stsd'), ts: u32(mdhd.b + (u8[mdhd.b] === 1 ? 20 : 12)), vid: !!find(nl, 'vmhd'), samples: [] };
+      }
+      for (const mf of top.filter((x) => x.t === 'moof')) {
+        for (const tf of sub(mf).filter((x) => x.t === 'traf')) {
+          const tl = sub(tf), th = find(tl, 'tfhd'), fl = u32(th.b) & 0xffffff, id = u32(th.b + 4), T = tracks[id];
+          if (!T) continue;
+          const df = trex[id] || { dur: 0, size: 0, flags: 0 }; let p = th.b + 8, base = mf.s;
+          if (fl & 1) { base = Number(d.getBigUint64(p)); p += 8; } if (fl & 2) p += 4;
+          let dDur = df.dur, dSize = df.size, dFlags = df.flags;
+          if (fl & 8) { dDur = u32(p); p += 4; } if (fl & 0x10) { dSize = u32(p); p += 4; } if (fl & 0x20) { dFlags = u32(p); p += 4; }
+          let next = base;
+          for (const tr of tl.filter((x) => x.t === 'trun')) {
+            const v = u8[tr.b], rf = u32(tr.b) & 0xffffff, n = u32(tr.b + 4); let q = tr.b + 8, off = next, first = null;
+            if (rf & 1) { off = base + d.getInt32(q); q += 4; } if (rf & 4) { first = u32(q); q += 4; }
+            for (let i = 0; i < n; i++) {
+              let dur = dDur, size = dSize, flags = i === 0 && first !== null ? first : dFlags, cto = 0;
+              if (rf & 0x100) { dur = u32(q); q += 4; } if (rf & 0x200) { size = u32(q); q += 4; }
+              if (rf & 0x400) { flags = u32(q); q += 4; } if (rf & 0x800) { cto = v ? d.getInt32(q) : u32(q); q += 4; }
+              if (off + size > u8.length) return null;
+              T.samples.push({ off, size, dur, cto, sync: !(flags & 0x10000) }); off += size;
+            }
+            next = off;
+          }
+        }
+      }
+      const list = Object.values(tracks).filter((T) => T.samples.length);
+      if (!list.length) return null;
+      const be = (n, w) => { const b = new Uint8Array(w); for (let i = w - 1; i >= 0; i--) { b[i] = n & 255; n = Math.floor(n / 256); } return b; };
+      const cat = (...a) => { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let k = 0; for (const x of a) { o.set(x, k); k += x.length; } return o; };
+      const box = (t, ...a) => { const body = cat(...a); return cat(be(body.length + 8, 4), new TextEncoder().encode(t), body); };
+      const full = (t, v, f, ...a) => box(t, new Uint8Array([v]), be(f, 3), ...a);
+      const table = (t, rows, w, v = 0) => full(t, v, 0, be(rows.length, 4), ...rows.map((r) => cat(...r.map((x) => be(x >>> 0, w)))));
+      // Lay samples out in their original order so audio and video stay interleaved.
+      const all = list.flatMap((T) => T.samples.map((s) => ({ s, T }))).sort((a, b) => a.s.off - b.s.off);
+      const mdatBody = new Uint8Array(all.reduce((n, x) => n + x.s.size, 0));
+      let w = 0; for (const x of all) { mdatBody.set(u8.subarray(x.s.off, x.s.off + x.s.size), w); x.s.rel = w; w += x.s.size; }
+      const patchDur = (b, durOff32, durOff64, val) => { const c = b.slice(); const v1 = c[8] === 1; const dv = new DataView(c.buffer); if (v1) dv.setBigUint64(durOff64, BigInt(Math.round(val))); else dv.setUint32(durOff32, Math.min(0xffffffff, Math.round(val))); return c; };
+      let movieDur = 0;
+      const ftyp = box('ftyp', new TextEncoder().encode('isom'), be(512, 4), new TextEncoder().encode('isomiso2avc1mp41'));
+      function buildMoov(mdatStart) {
+        const traks = list.map((T) => {
+          const S = T.samples, mediaDur = S.reduce((n, s) => n + s.dur, 0), mvDur = mediaDur * mvTS / T.ts; movieDur = Math.max(movieDur, mvDur);
+          const stts = []; for (const s of S) { const l = stts[stts.length - 1]; if (l && l[1] === s.dur) l[0]++; else stts.push([1, s.dur]); }
+          const anyCto = S.some((s) => s.cto), negCto = S.some((s) => s.cto < 0);
+          const ctts = []; if (anyCto) for (const s of S) { const l = ctts[ctts.length - 1]; if (l && l[1] === s.cto) l[0]++; else ctts.push([1, s.cto]); }
+          const syncs = S.map((s, i) => (s.sync ? [i + 1] : null)).filter(Boolean);
+          const stbl = box('stbl', raw(T.stsd), table('stts', stts, 4), anyCto ? table('ctts', ctts, 4, negCto ? 1 : 0) : new Uint8Array(0),
+            T.vid && syncs.length < S.length ? table('stss', syncs, 4) : new Uint8Array(0),
+            table('stsc', [[1, 1, 1]], 4), full('stsz', 0, 0, be(0, 4), be(S.length, 4), ...S.map((s) => be(s.size, 4))),
+            table('stco', S.map((s) => [mdatStart + s.rel]), 4));
+          const tkhd = patchDur(raw(T.tkhd), 28, 36, mvDur), mdhd = patchDur(raw(T.mdhd), 24, 32, mediaDur);
+          return box('trak', tkhd, box('mdia', mdhd, raw(T.hdlr), box('minf', raw(T.head), raw(T.dinf), stbl)));
+        });
+        return box('moov', patchDur(raw(mvhd), 24, 32, movieDur), ...traks);
+      }
+      const mdatStart = ftyp.length + buildMoov(0).length + 8;
+      if (mdatStart + mdatBody.length > 0xffffffff) return null;
+      return cat(ftyp, buildMoov(mdatStart), be(mdatBody.length + 8, 4), new TextEncoder().encode('mdat'), mdatBody);
+    }
+
     // Record & share
     let rec = null, chunks = [], recTimer = null, recStart = 0, recTracks = [], capFile = null, capUrl = null;
     function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
@@ -1112,11 +1198,12 @@
       catch (_) { recTracks.forEach((t) => t.stop()); hint('Couldn’t start recording', 2500); return; }
       chunks = [];
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-      rec.onstop = () => {
+      rec.onstop = async () => {
         recTracks.forEach((t) => t.stop()); clearInterval(recTimer);
         $('recBtn').classList.remove('on'); $('recArc').setAttribute('stroke-dashoffset', '175.9');
-        const type = (rec.mimeType || mime || 'video/webm').split(';')[0], blob = new Blob(chunks, { type }); rec = null;
+        const type = (rec.mimeType || mime || 'video/webm').split(';')[0]; let blob = new Blob(chunks, { type }); rec = null;
         if (!blob.size) return;
+        if (type.includes('mp4')) { try { const flat = flattenMp4(await blob.arrayBuffer()); if (flat) blob = new Blob([flat], { type }); } catch (_) {} }
         const name = `air-${save.inst}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
         open('cap'); capFile = new File([blob], name, { type }); capUrl = URL.createObjectURL(blob);
         $('capVid').src = capUrl; $('capVid').play().catch(() => {});
