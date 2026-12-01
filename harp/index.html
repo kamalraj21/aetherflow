@@ -69,6 +69,9 @@
     .rec svg { width: 62px; height: 62px; display: block; }
     .rec .dot { transition: all .25s var(--ease); }
     .rec.on .dot { rx: 4; }
+    .rec { position: relative; }
+    .rec-time { position: fixed; z-index: 13; left: 50%; top: calc(max(12px, var(--st)) + 94px); transform: translateX(-50%); font: 600 12px ui-monospace, Menlo, monospace; color: #fecdd3; background: rgba(60,8,20,.6); border: 1px solid rgba(251,113,133,.5); border-radius: 8px; padding: 3px 7px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
+    .rec.on .rec-time { opacity: 1; }
     .left-slot { justify-self: start; display: flex; gap: 8px; align-items: center; }
     .right-slot { justify-self: end; display: flex; gap: 8px; align-items: center; }
     .soft-btn { height: 44px; padding: 0 13px; border-radius: 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
@@ -148,6 +151,7 @@
     </div>
     <button id="recBtn" class="rec" aria-label="Record a clip">
       <svg viewBox="0 0 62 62"><circle cx="31" cy="31" r="28" fill="rgba(2,8,18,.55)" stroke="rgba(255,255,255,.55)" stroke-width="2"/><circle id="recArc" cx="31" cy="31" r="28" fill="none" stroke="#fb7185" stroke-width="3" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="175.9" transform="rotate(-90 31 31)"/><rect class="dot" x="20" y="20" width="22" height="22" rx="11" fill="#fb7185"/></svg>
+      <span id="recTime" class="rec-time">● 0:00</span>
     </button>
     <div class="right-slot">
     <button id="doneBtn" class="soft-btn primary hidden"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Done</button>
@@ -221,7 +225,7 @@
     const lerp = (a, b, t) => a + (b - a) * t;
     const rand = (a, b) => a + Math.random() * (b - a);
     const ease = (t) => t * t * (3 - 2 * t);
-    const TAU = Math.PI * 2, C = '#67e8f9', MAX_STRINGS = 14, MAX_CLIP = 20;
+    const TAU = Math.PI * 2, C = '#67e8f9', MAX_STRINGS = 14, MAX_CLIP = 180;
     const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
     const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const SARGAM = { 0: 'Sa', 2: 'Re', 4: 'Ga', 6: 'Ma', 7: 'Pa', 9: 'Dha', 11: 'Ni' };
@@ -1104,7 +1108,7 @@
       const vs = canvas.captureStream(30); recTracks = vs.getVideoTracks();
       const tracks = [...recTracks]; if (Sound.rec) tracks.push(...Sound.rec.stream.getAudioTracks());
       const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-      try { rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : undefined); }
+      try { rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : undefined); }
       catch (_) { recTracks.forEach((t) => t.stop()); hint('Couldn’t start recording', 2500); return; }
       chunks = [];
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -1119,8 +1123,8 @@
         let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [capFile] })); } catch (_) {}
         $('capShare').classList.toggle('hidden', !ok);
       };
-      rec.start(); recStart = performance.now(); $('recBtn').classList.add('on'); hint('Recording. Tap again to stop.', 2000);
-      recTimer = setInterval(() => { const k = (performance.now() - recStart) / 1000 / MAX_CLIP; $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
+      $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
+      recTimer = setInterval(() => { const sec = (performance.now() - recStart) / 1000, k = sec / MAX_CLIP; $('recTime').textContent = `● ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; if (!warned && MAX_CLIP - sec < 15) { warned = true; hint('15 seconds of recording left', 2500); } $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
     });
     function saveCap() { if (!capUrl) return; const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
     $('capSave').addEventListener('click', saveCap);
