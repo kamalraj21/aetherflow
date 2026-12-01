@@ -1221,7 +1221,7 @@
     })();
 
     // Record & share
-    let rec = null, chunks = [], recTimer = null, recStart = 0, recTracks = [], capFile = null, capUrl = null;
+    let recAir = false, rec = null, chunks = [], recTimer = null, recStart = 0, recTracks = [], capFile = null, capUrl = null;
     function stopRec() { if (rec && rec.state === 'recording') rec.stop(); }
     $('recBtn').addEventListener('click', () => {
       Sound.init(); stopDemo();
@@ -1247,12 +1247,20 @@
         let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [capFile] })); } catch (_) {}
         $('capShare').classList.toggle('hidden', !ok);
       };
-      $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); Track.ev('rec_start'); $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
-      recTimer = setInterval(() => { const sec = (performance.now() - recStart) / 1000, k = sec / MAX_CLIP; $('recTime').textContent = `● ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; if (!warned && MAX_CLIP - sec < 15) { warned = true; hint('15 seconds of recording left', 2500); } $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
+      $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); Track.ev('rec_start'); recAir = S.air; $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
+      recTimer = setInterval(() => { if (S.air) recAir = true; const sec = (performance.now() - recStart) / 1000, k = sec / MAX_CLIP; $('recTime').textContent = `● ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; if (!warned && MAX_CLIP - sec < 15) { warned = true; hint('15 seconds of recording left', 2500); } $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
     });
+    function shareText() {
+      const url = `${location.origin}${location.pathname}?ref=clip${recAir ? '&air' : ''}`;
+      const how = recAir ? ' with my hands in thin air' : '';
+      const line = save.inst === 'custom'
+        ? (save.custom && save.custom.from ? `I remixed a ${save.custom.from.toLowerCase()} into my own instrument made of light and played it${how} ✨` : `I built my own instrument out of strings of light and played it${how} ✨`)
+        : `I played a ${I().name.toLowerCase()} made of light${how} ✨`;
+      return `${line}\n${save.inst === 'custom' ? 'Make yours' : 'Try it'}: ${url}`;
+    }
     function saveCap() { if (!capUrl) return; Track.ev('clip_save'); const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
     $('capSave').addEventListener('click', saveCap);
-    $('capShare').addEventListener('click', async () => { Track.ev('clip_share_tap'); try { await navigator.share({ files: [capFile], title: 'Air Instruments', text: `I played a ${I().name.toLowerCase()} made of light ✦ ${location.origin}${location.pathname}?ref=clip` }); Track.ev('clip_shared'); } catch (e) { if (e && e.name !== 'AbortError') saveCap(); } });
+    $('capShare').addEventListener('click', async () => { Track.ev('clip_share_tap'); try { await navigator.share({ files: [capFile], title: 'Air Instruments', text: shareText() }); Track.ev('clip_shared'); } catch (e) { if (e && e.name !== 'AbortError') saveCap(); } });
 
     // Loop & lifecycle
     let last = performance.now();
