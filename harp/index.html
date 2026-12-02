@@ -107,6 +107,9 @@
     .chip:active { transform: scale(.92); }
     .chip.on { background: var(--k); color: #02101c; box-shadow: 0 0 16px var(--k); }
     .chip.pulse { animation: nudge 1s ease-in-out infinite; }
+    #trayTitle .want { color: #fde047; font-weight: 700; } #trayTitle .got { color: var(--muted); font-weight: 500; }
+    .chip.need { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253,224,71,.55), 0 0 16px rgba(253,224,71,.35); }
+    #doneBtn.pulse { animation: nudge 1s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(253,224,71,.6); }
     .soft-btn.primary { background: var(--c); color: #02101c; border-color: transparent; padding: 0 18px; }
     .soft-btn.primary svg { color: #02101c; }
     body.building .hint { bottom: calc(max(14px, var(--sb)) + 262px); }
@@ -179,7 +182,7 @@
   </div>
   <div id="buildTag" class="build-tag mono hidden">BUILD MODE</div>
   <div id="tray" class="tray glassy" aria-label="Notes you can add as strings">
-    <div class="tray-head"><b>Tap a note to add a string<small id="trayAlt">Or stretch one with two fingers on the screen</small></b></div>
+    <div class="tray-head"><b><span id="trayTitle">Tap a note to add a string</span><small id="trayAlt">Or stretch one with two fingers on the screen</small></b></div>
     <div class="tray-tools"><div class="notes-set" id="notesSet"><button data-set="scale">Scale</button><button data-set="all12">All 12 ♯♭</button></div><div class="fills"><button data-fill="5">5 notes</button><button data-fill="all">All</button><button data-fill="clear">Clear</button></div></div>
     <div class="chips" id="chips"></div>
   </div>
@@ -310,6 +313,13 @@
         ] },
       custom: { name: 'Create your own', sub: 'Pick your notes, then play them', kind: 'harp', base: [], scale: [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78], tunes: [] }
     };
+    // "Create your own" lessons: three short build lessons, then songs you build the strings for yourself
+    INSTS.custom.tunes = [
+      { name: 'Lesson 1 · Tap to add strings', tag: 'Add 3 strings from the note tray', type: 'lesson', goal: 'tray', need: 3, say: 'Tap any 3 notes in the tray. Each one becomes a string.' },
+      { name: 'Lesson 2 · Stretch a string', tag: 'Two fingers, pull apart, hold', type: 'lesson', goal: 'touch', need: 1, say: 'Put two fingers on the screen and pull them apart. Wider is lower. Hold still to lock it.' },
+      { name: 'Lesson 3 · Pull a string from the air', tag: 'Both hands, with the camera', type: 'lesson', goal: 'air', need: 1, say: 'Raise both index fingers and pull them apart. Hold still to lock the string.' },
+      ...['Twinkle Twinkle', 'Jingle Bells', 'Ode to Joy', 'Happy Birthday'].map((n) => ({ ...INSTS.harp.tunes.find((t) => t.name === n), name: 'Build & play · ' + n, song: n, build: true, tag: 'Add the notes it needs, then play it' }))
+    ];
     const ICONS = {
       guitar: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 13h26M9 18h26M9 23h26M9 28h26M9 33h26" stroke-linecap="round"/></svg>',
       harp: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 11h12M9 16h16M9 21h20M9 26h24M9 31h27" stroke-linecap="round"/></svg>',
@@ -526,7 +536,7 @@
     // Your own instrument: strings always sit in a tidy stack, low notes at the bottom and longer
     function layoutCustom(midis) {
       const list = [...new Set(midis)].sort((a, b) => a - b), n = list.length; if (!n) return [];
-      const lo = list[0], hi = list[n - 1], top = 0.16, bot = 0.63;
+      const lo = list[0], hi = list[n - 1], top = 0.16, bot = 0.6;
       return list.map((m, i) => {
         const y = n === 1 ? 0.44 : bot - (bot - top) * i / (n - 1);
         const f = hi === lo ? 0.5 : (m - lo) / (hi - lo), len = 0.84 - 0.36 * f;
@@ -544,7 +554,7 @@
       if (live.some((s) => s.base === m && !s.free)) return;
       if (live.length >= 12) { hint('That’s 12 strings, the most that fit. Remove one first.', 2500); return; }
       const t = layoutCustom([...live.filter((s) => !s.free).map((s) => s.base), m]).find((p) => p.midi === m);
-      const st = makeString(t); relayout(); persist(); updateBar(); if (!S.demo) Track.ev('string_add', { method: 'tray', note: m });
+      const st = makeString(t); relayout(); persist(); updateBar(); if (!S.demo) { Track.ev('string_add', { method: 'tray', note: m }); onBuilt('tray'); }
       Sound.pluck(hz(m), 0.6, 0, I().kind); st.amp = 6; st.pulses.push({ u: 0.5, life: 1 }); wash(m, S.w / 2, (t.y1 + t.y2) / 2 * S.h);
     }
     function removeNote(m) { const st = S.strings.find((s) => !s.dying && s.base === m && !s.free) || S.strings.find((s) => !s.dying && s.base === m); if (st) removeString(st); }
@@ -564,7 +574,7 @@
         });
       }
       const empty = !have.size;
-      box.querySelectorAll('.chip').forEach((b, i) => { const m = +b.dataset.m; b.classList.toggle('on', have.has(m)); b.classList.toggle('pulse', empty && !save.chromatic && i === Math.floor(I().scale.length / 2)); });
+      box.querySelectorAll('.chip').forEach((b, i) => { const m = +b.dataset.m; b.classList.toggle('on', have.has(m)); const need = S.guide && S.guide.type === 'buildsong' && S.guide.need.includes(m) && !have.has(m); b.classList.toggle('need', !!need); b.classList.toggle('pulse', !!need || (empty && !S.guide && !save.chromatic && i === Math.floor(I().scale.length / 2))); });
       box.querySelectorAll('.chip').forEach((b) => b.onclick = null);
     }
     // Stretch to build: two fingertips (touch) or two index fingers (air). Hold still to lock.
@@ -588,7 +598,7 @@
       if (S.strings.filter((s) => !s.dying).length >= 12) { hint('That’s 12 strings, the most that fit. Remove one first.', 2500); k.locked = true; return; }
       const cx = (v) => clamp(v / S.w, 0.04, 0.96), cy = (v) => clamp(v / S.h, 0.14, 0.7);
       const st = makeString({ x1: cx(k.a.x), y1: cy(k.a.y), x2: cx(k.b.x), y2: cy(k.b.y), midi: k.note, w: 1.3, free: true });
-      st.born = 0; st.amp = 10; st.pulses.push({ u: 0.5, life: 1 }); Track.ev('string_add', { method: k.src === 'air' ? 'air' : 'touch', note: k.note });
+      st.born = 0; st.amp = 10; st.pulses.push({ u: 0.5, life: 1 }); onBuilt(k.src === 'air' ? 'air' : 'touch'); Track.ev('string_add', { method: k.src === 'air' ? 'air' : 'touch', note: k.note });
       Sound.pluck(hz(k.note), 0.8, ((k.a.x + k.b.x) / S.w) - 1, I().kind);
       const col = noteColor(k.note), mx = (k.a.x + k.b.x) / 2, my = (k.a.y + k.b.y) / 2;
       for (let i = 0; i < 24; i++) { const u = Math.random(); spark(lerp(k.a.x, k.b.x, u), lerp(k.a.y, k.b.y, u), 1, 1.4, col); }
@@ -626,7 +636,8 @@
     }
     // ghost guide: two fingertips pulling apart, until the player has done one stretch
     function drawStretchGhost(now) {
-      if (save.inst !== 'custom' || S.mode !== 'build' || save.stretched || S.stretch || S.pointers.size || S.demo || S.hands.size >= 2) return;
+      const lessonGhost = S.guide && S.guide.type === 'lesson' && S.guide.goal !== 'tray';
+      if (save.inst !== 'custom' || S.mode !== 'build' || (save.stretched && !lessonGhost) || S.stretch || S.pointers.size || S.demo || S.hands.size >= 2) return;
       const t = (now % 3200) / 3200, cx = S.w / 2, cy = S.h * (S.air ? 0.42 : 0.3);
       const spread = ease(clamp(t / 0.35, 0, 1)) * S.w * 0.28 + 16, p = clamp((t - 0.4) / 0.4, 0, 1), fade = t > 0.88 ? (1 - t) / 0.12 : 1;
       const a = { x: cx - spread, y: cy + 6 }, b = { x: cx + spread, y: cy - 6 };
@@ -811,12 +822,39 @@
       document.body.classList.add('guiding'); $('guide').classList.remove('hidden'); $('guideName').textContent = t.name;
       if (t.type === 'chords') selectChord(null);
       if (t.type === 'beat') startBeat(S.guide);
+      if (t.type === 'lesson') { S.guide.got = 0; setMode('build', true); hint(t.say); if (t.goal === 'air' && !S.air) setTimeout(() => open('trust'), 500); }
+      if (t.build) {
+        const need = [...new Set(t.seq)];
+        if (!need.every((m) => trayNotes().includes(m))) { save.chromatic = true; persist(); }
+        S.guide = { ...S.guide, type: 'buildsong', need, song: t };
+        setMode('build', true); renderTray();
+        const first = document.querySelector(`#chips .chip[data-m="${need[0]}"]`); if (first) first.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
       updateGuideUI();
+    }
+    function buildProgress() { const g = S.guide, have = new Set(S.strings.filter((x) => !x.dying).map((x) => x.midi)); return g.need.filter((m) => have.has(m)).length; }
+    // Called whenever a string is added, so lessons can tick along
+    function onBuilt(method) {
+      const g = S.guide; if (!g) return;
+      if (g.type === 'lesson' && method === g.goal) { g.got++; spark(S.w / 2, S.h * 0.4, 14, 1.4, '#fde047'); if (g.got >= g.need) finishLesson(); else updateGuideUI(); }
+      if (g.type === 'buildsong') { updateGuideUI(); renderTray(); }
+    }
+    function finishLesson() {
+      const g = S.guide; S.guide = null; endGuideUI(); setMode('play', true); save.lessons = save.lessons || {}; save.lessons[g.name] = true; persist();
+      Track.ev('tune_done', { tune: g.name });
+      const next = { tray: 'Next: stretch a string with two fingers.', touch: S.air || canCamera ? 'Next: pull one out of thin air with both hands.' : 'Next: build the strings for a song.', air: 'Next: build the strings for a song and play it.' }[g.goal];
+      showResult(g, 3, `Lesson done. ${next}`);
     }
     // The words (or sargam) scroll along under the guide, with the current one lit up
     function renderLyric() {
       const g = S.guide, el = $('lyric');
-      if (!g || g.type === 'beat') { el.classList.add('hidden'); return; }
+      if (!g || g.type === 'beat' || g.type === 'lesson') { el.classList.add('hidden'); return; }
+      if (g.type === 'buildsong') {
+        el.classList.add('hidden'); const t = $('trayTitle'); t.textContent = `${g.song.song} needs: `;
+        const have = new Set(S.strings.filter((x) => !x.dying).map((x) => x.midi));
+        g.need.forEach((m) => { const sp = document.createElement('span'); sp.className = have.has(m) ? 'got' : 'want'; sp.textContent = label(m).replace(/-?\d+$/, '') + (have.has(m) ? '✓' : ''); t.append(sp, ' '); });
+        return;
+      }
       let words = g.lyr;
       if (!words && g.type === 'notes' && I().sargam) words = g.seq.map(label);
       if (!words) { el.classList.add('hidden'); return; }
@@ -829,6 +867,12 @@
     }
     function updateGuideUI() {
       const g = S.guide; if (!g) return;
+      if (g.type === 'lesson') { $('guideStep').textContent = `${g.got}/${g.need}`; hint(g.say); renderLyric(); return; }
+      if (g.type === 'buildsong') {
+        const n = buildProgress(); $('guideStep').textContent = `${n}/${g.need.length} notes`;
+        hint(n >= g.need.length ? 'All the notes are here. Tap Done to play the song' : 'Tap the glowing notes to add them as strings');
+        $('doneBtn').classList.toggle('pulse', n >= g.need.length); renderLyric(); return;
+      }
       if (g.type === 'beat') { $('guideStep').textContent = g.phase === 'play' ? (g.combo > 2 ? `Combo ${g.combo}` : '') : ''; renderLyric(); return; }
       $('guideStep').textContent = `${Math.min(g.i + 1, g.seq.length)}/${g.seq.length}`;
       document.querySelectorAll('#chords button').forEach((b) => b.classList.toggle('next', !!(g.type === 'chords' && b.dataset.c === g.seq[g.i] && S.chord !== g.seq[g.i])));
@@ -836,13 +880,13 @@
       else hint(S.air ? 'Pluck the glowing string' : 'Tap or swipe the glowing string');
       renderLyric();
     }
-    function endGuideUI() { document.body.classList.remove('guiding'); $('guide').classList.add('hidden'); $('lyric').classList.add('hidden'); document.querySelectorAll('#chords button').forEach((b) => b.classList.remove('next')); }
+    function endGuideUI() { $('trayTitle').textContent = 'Tap a note to add a string'; $('doneBtn').classList.remove('pulse'); document.querySelectorAll('#chips .chip.need').forEach((b) => b.classList.remove('need')); document.body.classList.remove('guiding'); $('guide').classList.add('hidden'); $('lyric').classList.add('hidden'); document.querySelectorAll('#chords button').forEach((b) => b.classList.remove('next')); }
     function showResult(t, stars, text) {
       S.lastTune = t;
       $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-      $('resTitle').textContent = stars === 3 ? 'Brilliant!' : stars === 2 ? 'Nice one!' : 'Good start!';
+      $('resTitle').textContent = t.type === 'lesson' ? 'Lesson complete ✦' : stars === 3 ? 'Brilliant!' : stars === 2 ? 'Nice one!' : 'Good start!';
       $('resText').textContent = text;
-      $('resHear').classList.toggle('hidden', t.type === 'chords');
+      $('resHear').classList.toggle('hidden', t.type === 'chords' || t.type === 'lesson');
       $('resHear').textContent = t.type === 'beat' ? '▶ Hear the beat' : '▶ Hear how it should sound';
       setTimeout(() => open('result'), 900);
     }
@@ -855,7 +899,7 @@
         // Stars for flow: how close you came to the song's own speed
         const ideal = g.dur.reduce((a, b) => a + b, 0) * 60 / g.bpm, ratio = secs / ideal;
         const stars = ratio < 2.2 ? 3 : ratio < 4 ? 2 : 1;
-        showResult(g, stars, `You played “${g.name}” in ${Math.round(secs)} seconds. ${stars < 3 ? 'Play it again to make it flow.' : 'That really flowed.'}`);
+        showResult(g, stars, `You played “${g.song || g.name}” in ${Math.round(secs)} seconds. ${stars < 3 ? 'Play it again to make it flow.' : 'That really flowed.'}`);
       } else {
         S.strings.filter((x) => !x.dying && !x.muted).forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 60));
         showResult(g, secs < g.seq.length * 3.5 ? 3 : secs < g.seq.length * 6 ? 2 : 1, `You strummed “${g.name}”. Now record yourself playing it.`);
@@ -876,7 +920,7 @@
     }
     $('resHear').addEventListener('click', () => { if (S.lastTune) playTune(S.lastTune); });
     $('resAgain').addEventListener('click', () => { if (S.lastTune) startTune(S.lastTune); });
-    $('resNext').addEventListener('click', () => { const list = I().tunes, i = list.indexOf(S.lastTune); startTune(list[(i + 1) % list.length]); });
+    $('resNext').addEventListener('click', () => { const list = I().tunes, i = list.findIndex((x) => x.name === S.lastTune.name || x.song === S.lastTune.name || x.name === 'Build & play · ' + S.lastTune.name); startTune(list[(i + 1) % list.length]); });
 
     // Drum lessons: listen to the beat once, then play it twice with rings that close on the beat
     function startBeat(g) {
@@ -1058,7 +1102,7 @@
       const building = custom && S.mode === 'build';
       $('modes').classList.add('hidden'); $('undoBtn').classList.add('hidden');
       $('remixBtn').classList.toggle('hidden', custom || !!I().drums);
-      $('tuneBtn').classList.toggle('hidden', custom || !I().tunes.length); $('tuneTxt').textContent = I().drums ? 'Learn a beat' : 'Learn a tune';
+      $('tuneBtn').classList.toggle('hidden', building || !!(S.guide && S.guide.type === 'lesson') || !I().tunes.length); $('tuneTxt').textContent = I().drums ? 'Learn a beat' : custom ? 'Learn to build' : 'Learn a tune';
       $('editBtn').classList.toggle('hidden', !custom || building);
       $('doneBtn').classList.toggle('hidden', !building);
       $('tray').classList.toggle('show', building);
@@ -1075,6 +1119,12 @@
     }
     $('editBtn').addEventListener('click', () => { Sound.init(); stopDemo(); setMode('build'); Track.ev('build_open'); });
     $('doneBtn').addEventListener('click', () => {
+      if (S.guide && S.guide.type === 'buildsong') {
+        const g = S.guide;
+        if (buildProgress() < g.need.length) { hint('Add the glowing notes first', 2500); return; }
+        Sound.init(); setMode('play', true); startTune({ ...g.song, type: 'notes', build: false }); hint('Now play it: the next string glows', 3000); return;
+      }
+      if (S.guide && S.guide.type === 'lesson') { S.guide = null; endGuideUI(); }
       Sound.init(); stopDemo(); setMode('play', true);
       const live = S.strings.filter((s) => !s.dying).sort((a, b) => b.base - a.base);
       live.forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 70));
@@ -1399,10 +1449,10 @@
       I().tunes.forEach((t) => {
         const b = document.createElement('button'); b.className = 'pick';
         b.innerHTML = '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M18 30V14l12-3v16" stroke-linecap="round"/><circle cx="15" cy="30" r="3"/><circle cx="27" cy="27" r="3"/></svg>';
-        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = (t.tag ? t.tag + ' · ' : '') + (t.type === 'chords' ? `${t.seq.length} chords` : t.type === 'beat' ? `${t.bpm} BPM` : `${t.seq.length} notes`);
+        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = (t.tag || '') + (t.type === 'lesson' ? (save.lessons && save.lessons[t.name] ? ' · ✓ done' : '') : ' · ' + (t.type === 'chords' ? `${t.seq.length} chords` : t.type === 'beat' ? `${t.bpm} BPM` : `${t.seq.length} notes`));
         d.append(n, s); b.append(d); b.addEventListener('click', () => startTune(t)); list.append(b);
       });
-      $('tunesIntro').textContent = I().drums ? 'Listen to the beat once, then play it twice. Hit each pad as its ring closes.' : I().chords ? 'Tap the glowing chord, then strum. The words show where you are.' : 'The next string glows. Pluck it and the tune moves on, with the words to follow.';
+      $('tunesIntro').textContent = save.inst === 'custom' ? 'Learn the three ways to make strings, then build an instrument for a song and play it.' : I().drums ? 'Listen to the beat once, then play it twice. Hit each pad as its ring closes.' : I().chords ? 'Tap the glowing chord, then strum. The words show where you are.' : 'The next string glows. Pluck it and the tune moves on, with the words to follow.';
       open('tunes');
     });
     $('remixBtn').addEventListener('click', () => {
