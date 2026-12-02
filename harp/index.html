@@ -263,12 +263,14 @@
         scale: [48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 67],
         tunes: [{ name: 'Yaman, up and down', type: 'notes', seq: [48, 50, 52, 54, 55, 57, 59, 60, 60, 59, 57, 55, 54, 52, 50, 48] }]
       },
+      drums: { name: 'Air Drums', sub: '8 pads · strike down in the air, or tap', kind: 'drums', drums: true, base: [], scale: [], tunes: [] },
       custom: { name: 'Create your own', sub: 'Pick your notes, then play them', kind: 'harp', base: [], scale: [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78], tunes: [] }
     };
     const ICONS = {
       guitar: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 13h26M9 18h26M9 23h26M9 28h26M9 33h26" stroke-linecap="round"/></svg>',
       harp: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 11h12M9 16h16M9 21h20M9 26h24M9 31h27" stroke-linecap="round"/></svg>',
       sitar: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><circle cx="31" cy="29" r="6"/><path d="M8 14l20 12M8 18l19 10M8 22l18 8" stroke-linecap="round"/></svg>',
+      drums: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><circle cx="15" cy="16" r="5.5"/><circle cx="29" cy="16" r="5.5"/><circle cx="22" cy="30" r="7"/></svg>',
       custom: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M12 30l20-14" stroke-dasharray="3 3" stroke-linecap="round"/><circle cx="12" cy="30" r="3"/><circle cx="32" cy="16" r="3"/></svg>'
     };
 
@@ -363,6 +365,37 @@
       },
       humSet(freq, p) { if (!this.hum) return; const t = this.ctx.currentTime, fr = freq * (0.5 + p * 0.5); this.hum.o.frequency.setTargetAtTime(fr, t, 0.05); this.hum.o2.frequency.setTargetAtTime(fr * 2, t, 0.05); this.hum.f.frequency.setTargetAtTime(600 + p * 3000, t, 0.05); this.hum.g.gain.setTargetAtTime(0.03 + p * 0.06, t, 0.05); },
       humStop() { if (!this.hum) return; const h = this.hum, t = this.ctx.currentTime; this.hum = null; h.g.gain.setTargetAtTime(0.0001, t, 0.05); h.o.stop(t + 0.3); h.o2.stop(t + 0.3); },
+      noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
+      drum(type, vel = 0.8, pan = 0) {
+        if (!this.ctx || this.muted) return; this.resume();
+        const ctx = this.ctx, t = ctx.currentTime, v = 0.35 + vel * 0.65;
+        const out = ctx.createGain(); out.gain.value = v;
+        let node = out; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.7, 0.7); out.connect(p); node = p; }
+        node.connect(this.bus); const wet = ctx.createGain(); wet.gain.value = type === 'kick' ? 0.05 : 0.22; node.connect(wet); wet.connect(this.rev);
+        const env = (g, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+        const noise = (dec, peak, type1, f1, type2, f2) => {
+          const src = ctx.createBufferSource(); src.buffer = this.noise(); const g = ctx.createGain(); let n = src;
+          if (type1) { const f = ctx.createBiquadFilter(); f.type = type1; f.frequency.value = f1; n.connect(f); n = f; }
+          if (type2) { const f = ctx.createBiquadFilter(); f.type = type2; f.frequency.value = f2; if (type2 === 'peaking') f.gain.value = 8; n.connect(f); n = f; }
+          n.connect(g); g.connect(out); env(g, 0.002, peak, dec); src.start(t, Math.random()); src.stop(t + dec + 0.05);
+        };
+        const tone = (wave, f0, f1, glide, dec, peak) => {
+          const o = ctx.createOscillator(), g = ctx.createGain(); o.type = wave; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + glide);
+          o.connect(g); g.connect(out); env(g, 0.002, peak, dec); o.start(t); o.stop(t + dec + 0.05);
+        };
+        const metal = (dec, peak, hp) => {
+          const g = ctx.createGain(), f = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f2.type = 'peaking'; f2.frequency.value = 10000; f2.gain.value = 6;
+          f.connect(f2); f2.connect(g); g.connect(out); env(g, 0.002, peak, dec);
+          [205.3, 304.4, 369.6, 522.7, 540, 800].forEach((fr) => { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr * 1.6; o.connect(f); o.start(t); o.stop(t + dec + 0.05); });
+        };
+        if (type === 'kick') { tone('sine', 160, 42, 0.11, 0.42, 1.1); noise(0.012, 0.25, 'highpass', 2500); }
+        else if (type === 'snare') { tone('triangle', 200, 165, 0.08, 0.13, 0.55); noise(0.2, 0.7, 'highpass', 1400, 'peaking', 4500); }
+        else if (type === 'hihat') { metal(0.05, 0.22, 7000); noise(0.045, 0.28, 'highpass', 8000); }
+        else if (type === 'crash') { metal(1.3, 0.16, 5000); noise(1.5, 0.42, 'highpass', 4500); }
+        else if (type === 'ride') { metal(0.85, 0.2, 6500); noise(0.4, 0.12, 'highpass', 8000); tone('sine', 2350, 2300, 0.5, 0.6, 0.06); }
+        else { const f = { tom1: 230, tom2: 170, floor: 112 }[type] || 160; tone('sine', f * 1.5, f, 0.18, 0.55, 0.95); noise(0.04, 0.2, 'lowpass', 2400); }
+        setTimeout(() => { try { node.disconnect(); wet.disconnect(); } catch (_) {} }, 2500);
+      },
       setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.05); }
     };
 
@@ -619,6 +652,55 @@
         sides.set(st.id, s);
       }
     }
+    // Air Drums: pads laid out like a kit, hit by a tap or a downward strike in the air
+    const PADS = [
+      { k: 'crash', n: 'Crash', x: 0.24, y: 0.2, r: 0.17, c: '#fde047' }, { k: 'ride', n: 'Ride', x: 0.76, y: 0.2, r: 0.17, c: '#a3e635' },
+      { k: 'hihat', n: 'Hi-hat', x: 0.17, y: 0.37, r: 0.14, c: '#67e8f9' }, { k: 'tom1', n: 'Tom 1', x: 0.5, y: 0.34, r: 0.14, c: '#f472b6' }, { k: 'tom2', n: 'Tom 2', x: 0.83, y: 0.37, r: 0.14, c: '#c084fc' },
+      { k: 'snare', n: 'Snare', x: 0.3, y: 0.53, r: 0.17, c: '#fb7185' }, { k: 'floor', n: 'Floor', x: 0.72, y: 0.53, r: 0.17, c: '#818cf8' },
+      { k: 'kick', n: 'Kick', x: 0.5, y: 0.7, r: 0.2, c: '#38bdf8' }
+    ];
+    const padPx = (p) => { const u = Math.min(S.w, S.h * 0.56), ox = (S.w - u) / 2; return { x: ox + p.x * u, y: p.y * S.h, r: p.r * u }; };
+    function padAt(x, y, slack = 1.12) { let best = null, bd = Infinity; for (const p of PADS) { const q = padPx(p), d = Math.hypot(x - q.x, y - q.y) / q.r; if (d < slack && d < bd) { bd = d; best = p; } } return best; }
+    function hitPad(p, vel, source) {
+      const q = padPx(p); p.hit = performance.now(); p.v = vel;
+      Sound.drum(p.k, vel, (q.x / S.w) * 2 - 1);
+      spark(q.x, q.y, 6 + vel * 10, 0.9 + vel * 0.8, p.c); S.rings.push({ x: q.x, y: q.y, r: q.r * 0.6, a: 0.8, c: p.c });
+      S.washes.push({ x: q.x, y: q.y, c: p.c, life: 1, r: Math.max(S.w, S.h) * (0.35 + vel * 0.25) }); if (S.washes.length > 10) S.washes.shift();
+      if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} }
+      if (source !== 'demo') countPlay(source);
+    }
+    // A strike fires at the bottom of a quick downward stroke, so it lands on the pad you meant
+    function airDrum(h, prev, tip, dt, now) {
+      if (dt <= 0) return;
+      const vy = (tip.y - prev.y) / dt, vx = (tip.x - prev.x) / dt; h.vy = h.vy === undefined ? vy : lerp(h.vy, vy, 0.6); h.vx = h.vx === undefined ? vx : lerp(h.vx, vx, 0.6);
+      const thr = S.h * 0.85;
+      // Only a mostly downward stroke counts, so moving your hand across to another pad doesn't play
+      if (h.vy > (h.peak || 0) && h.vy > Math.abs(h.vx) * 1.2) h.peak = h.vy;
+      if (h.peak > thr && h.vy < h.peak * 0.45) {
+        if (!h.lastHit || now - h.lastHit > 90) { const p = padAt(tip.x, tip.y, 1.35); if (p) { hitPad(p, clamp(h.peak / (S.h * 3), 0.3, 1), 'air'); h.lastHit = now; } }
+        h.peak = 0;
+      }
+      if (h.vy < thr * 0.2) h.peak = Math.max(0, h.vy);
+    }
+    function drawPads(now) {
+      if (!I().drums) return;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const p of PADS) {
+        const q = padPx(p), age = p.hit ? (now - p.hit) / 1000 : 9, f = Math.exp(-age * 7) * (p.v || 0.8), r = q.r * (1 + f * 0.08);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.18 + f * 0.6; ctx.drawImage(glow(p.c), q.x - r * 1.5, q.y - r * 1.5, r * 3, r * 3);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.55 + f * 0.4; ctx.fillStyle = 'rgba(4,14,30,.72)'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = p.c; ctx.lineWidth = 2 + f * 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, r * 0.72, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 0.85 + f * 0.15; ctx.fillStyle = f > 0.15 ? '#ffffff' : p.c; ctx.font = `700 ${Math.round(clamp(q.r * 0.24, 12, 17))}px ui-monospace, Menlo, monospace`; ctx.fillText(p.n.toUpperCase(), q.x, q.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+    function countPlay(source) {
+      S.plays++; const k = source === 'touch' ? 'touch' : 'air'; plays[k]++; if (k === 'touch' && plays.touch === 10) showOffer();
+      if (!firstPlay) { firstPlay = true; Track.ev('first_play', { source: k, secs: Math.round((performance.now() - sess0) / 1000) }); }
+    }
     function pluck(st, t, vel, source) {
       const { ax, ay, bx, by } = P(st), x = lerp(ax, bx, t), y = lerp(ay, by, t), pan = (x / S.w) * 2 - 1;
       if (st.muted) { Sound.mute(); st.amp = 2; return; }
@@ -627,7 +709,7 @@
       const col = noteColor(st.midi);
       spark(x, y, 5 + vel * 7, 0.8 + vel * 0.6, col); S.rings.push({ x, y, r: 4, a: 0.7, c: col }); wash(st.midi, x, y, vel);
       if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(5); } catch (_) {} }
-      if (source !== 'demo') { S.plays++; onPlayed(st); const k = source === 'touch' ? 'touch' : 'air'; plays[k]++; if (k === 'touch' && plays.touch === 10) showOffer(); if (!firstPlay) { firstPlay = true; Track.ev('first_play', { source: k, secs: Math.round((performance.now() - sess0) / 1000) }); } }
+      if (source !== 'demo') { onPlayed(st); countPlay(source); }
     }
     function spark(x, y, n, p = 1, c = C) {
       if (S.sparks.length > 400) return;
@@ -674,6 +756,17 @@
     function chordY(name) { const b = document.querySelector(`#chords button[data-c="${name}"]`); if (!b) return 0.5; const r = b.getBoundingClientRect(); return (r.top + r.height / 2) / S.h; }
     function chordX() { const b = document.querySelector('#chords button'); if (!b) return 0.07; const r = b.getBoundingClientRect(); return (r.left + r.width / 2) / S.w; }
     function demoSteps(key) {
+      if (key === 'drums') {
+        const at = (k) => { const p = PADS.find((x) => x.k === k), q = padPx(p); return [q.x / S.w, q.y / S.h]; };
+        const beat = ['kick', 'hihat', 'snare', 'hihat', 'kick', 'kick', 'snare', 'crash'];
+        return [
+          { dur: 800, cap: 'Tap a pad to hit it', path: [[0.5, 0.86], at('kick')], hitPad: 'kick' },
+          { dur: 500, path: ['prev', at('snare')], hitPad: 'snare' },
+          { dur: 500, path: ['prev', at('hihat')], hitPad: 'hihat' },
+          ...beat.map((k, i) => ({ dur: 260, cap: i === 0 ? 'Mix them into a beat' : undefined, path: ['prev', at(k)], hitPad: k })),
+          { dur: 2200, cap: 'In air mode, strike down onto a pad like a drumstick', path: ['prev', 'prev'], end: true }
+        ];
+      }
       const live = S.strings.filter((s) => !s.dying), ys = live.map((s) => (s.y1 + s.y2) / 2);
       const top = (ys.length ? Math.min(...ys) : 0.3) - 0.06, bot = (ys.length ? Math.max(...ys) : 0.6) + 0.06;
       if (key === 'guitar') {
@@ -710,7 +803,7 @@
       ];
     }
     function startDemo() {
-      if (!S.strings.filter((s) => !s.dying).length && save.inst !== 'custom') return;
+      if (!S.strings.filter((s) => !s.dying).length && save.inst !== 'custom' && !I().drums) return;
       S.demo = { steps: demoSteps(save.inst), i: 0, t0: performance.now(), trail: [], prev: null }; Track.ev('demo_start');
     }
     function stopDemo() { if (!S.demo) return; S.demo = null; S.sides.delete('ghost'); save.demo[save.inst] = true; persist(); setTimeout(() => refreshHint(4000), 200); }
@@ -740,6 +833,7 @@
         if (st.draw) createFromPx(st.path[0][0] * S.w, st.path[0][1] * S.h, x, y);
         if (st.tapChip) { addNote(st.tapChip); S.rings.push({ x, y, r: 6, a: 1 }); }
         if (st.tapDone) { setMode('play', true); S.rings.push({ x, y, r: 6, a: 1 }); }
+        if (st.hitPad) hitPad(PADS.find((p) => p.k === st.hitPad), 0.85, 'demo');
         d.i++; if (st.end) stopDemo();
       }
     }
@@ -760,7 +854,7 @@
       const custom = save.inst === 'custom';
       const building = custom && S.mode === 'build';
       $('modes').classList.add('hidden'); $('undoBtn').classList.add('hidden');
-      $('remixBtn').classList.toggle('hidden', custom);
+      $('remixBtn').classList.toggle('hidden', custom || !!I().drums);
       $('tuneBtn').classList.toggle('hidden', custom || !I().tunes.length);
       $('editBtn').classList.toggle('hidden', !custom || building);
       $('doneBtn').classList.toggle('hidden', !building);
@@ -808,6 +902,7 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       const x = e.clientX, y = e.clientY;
       const p = { x, y, sx: x, sy: y, t: performance.now(), moved: false, mode: 'play' };
+      if (I().drums) { const pd = padAt(x, y); if (pd) hitPad(pd, e.pressure > 0 && e.pressure !== 0.5 ? clamp(e.pressure * 1.2, 0.4, 1) : 0.8, 'touch'); }
       if (S.mode === 'build') { const st = stringAt(x, y, 26); p.mode = st ? 'tapString' : 'none'; p.target = st; p.down = performance.now(); }
       S.pointers.set(e.pointerId, p); seedSides('p' + e.pointerId, x, y);
       // Tap right on a string to play just that one note
@@ -889,7 +984,7 @@
         const pp = { x: (pts[4].x + pts[8].x) / 2, y: (pts[4].y + pts[8].y) / 2 };
         if (S.mode === 'build') { h.draw = null; } else {
           h.draw = null;
-          if (now - h.born > 300) for (const j of [8, 12]) sweep(key + j, prev[j].x, prev[j].y, pts[j].x, pts[j].y, dt, 'hand');
+          if (now - h.born > 300) { if (I().drums) airDrum(h, prev[8], pts[8], dt, now); else for (const j of [8, 12]) sweep(key + j, prev[j].x, prev[j].y, pts[j].x, pts[j].y, dt, 'hand'); }
         }
         h.pts = pts; h.scale = scale; h.seen = now; h.pp = pp;
       });
@@ -1061,7 +1156,8 @@
     function refreshHint(ms = 5000) {
       if (S.demo || S.guide) return;
       const empty = !S.strings.some((s) => !s.dying);
-      if (S.mode === 'build') hint('');
+      if (I().drums) hint(S.air ? 'Strike down onto a pad with a fingertip, like a drumstick' : 'Tap the pads. Use two fingers for fills.', ms);
+      else if (S.mode === 'build') hint('');
       else if (empty) hint('Tap Edit strings to pick your notes', ms);
       else if (I().chords) hint(S.air ? 'Tap a chord, then swipe a fingertip down the strings' : 'Tap a chord, then swipe to strum. Tap one string for a single note.', ms);
       else hint(S.air ? 'Swipe a fingertip through the strings' : 'Swipe across the strings, or tap one string for a single note', ms);
@@ -1279,7 +1375,7 @@
       const how = recAir ? ' with my hands in thin air' : '';
       const line = save.inst === 'custom'
         ? (save.custom && save.custom.from ? `I remixed a ${save.custom.from.toLowerCase()} into my own instrument made of light and played it${how} ✨` : `I built my own instrument out of strings of light and played it${how} ✨`)
-        : `I played a ${I().name.toLowerCase()} made of light${how} ✨`;
+        : save.inst === 'drums' ? `I played drums made of light${how} 🥁` : `I played a ${I().name.toLowerCase()} made of light${how} ✨`;
       return `${line}\n${save.inst === 'custom' ? 'Make yours' : 'Try it'}: ${url}`;
     }
     function saveCap() { if (!capUrl) return; Track.ev('clip_save'); const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
@@ -1301,7 +1397,7 @@
       if (save.inst === 'sitar' && save.drone && Sound.ctx && !Sound.muted && now > S.nextDrone) {
         const pat = [43, 48, 48, 36]; Sound.pluck(hz(pat[S.droneI++ % 4]), 0.35, S.droneI % 2 ? -0.4 : 0.4, 'sitar', 0.35); S.nextDrone = now + 1150;
       }
-      drawBackground(now, dt);
+      drawBackground(now, dt); drawPads(now);
       S.strings = S.strings.filter((st) => drawString(st, now, dt));
       drawEmpty(now); drawStretchGhost(now); drawStretch(now); drawTouch(now); drawHands(now); drawDemoCursor(now); drawFx(dt); drawFlash(now);
       requestAnimationFrame(frame);
@@ -1313,7 +1409,7 @@
     }
     let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(resize, 120); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { stopRec(); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else Sound.resume(); });
-    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo };
+    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo, PADS };
 
     resize();
     Track.ev('app_open', { returning: !!save.inst });
