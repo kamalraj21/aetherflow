@@ -53,8 +53,9 @@
     body.guiding .hud .inst-chip { display: none; }
     @media (max-width: 420px) { .guide { top: calc(max(12px, var(--st)) + 50px); left: 12px; transform: none; max-width: calc(100vw - 24px); } }
 
-    .chords { position: fixed; left: 10px; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 12px; }
-    .chords button { width: clamp(44px, calc((100dvh - 250px) / 5 - 12px), 56px); height: clamp(44px, calc((100dvh - 250px) / 5 - 12px), 56px); border-radius: 16px; border: 1px solid rgba(103,232,249,.28); background: rgba(8,22,40,.6); font-size: 16px; font-weight: 700; transition: transform .12s var(--ease), background .2s, border-color .2s; }
+    .chords { position: fixed; left: 10px; top: 45%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 10px; padding-top: 20px; }
+    .chords::before { content: 'CHORDS'; position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 600 9.5px ui-monospace, Menlo, monospace; letter-spacing: .14em; color: var(--muted); }
+    .chords button { width: clamp(44px, calc(42dvh / 5 - 14px), 56px); height: clamp(44px, calc(42dvh / 5 - 14px), 56px); border-radius: 16px; border: 1px solid rgba(103,232,249,.28); background: rgba(8,22,40,.6); font-size: 16px; font-weight: 700; transition: transform .12s var(--ease), background .2s, border-color .2s; }
     .chords button:active { transform: scale(.93); }
     .chords button { border-color: color-mix(in srgb, var(--k, #67e8f9) 55%, transparent); color: var(--k, #fff); }
     .chords button.on { background: var(--k, var(--c)); color: #02101c; border-color: transparent; box-shadow: 0 0 22px var(--k, #67e8f9); }
