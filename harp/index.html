@@ -218,6 +218,7 @@
       <div class="row"><div>Show me how<small>Replay the demo for this instrument</small></div><button class="pill-btn" id="demoBtn">Play demo</button></div>
       <div class="row" id="resetRow"><div>Clear my strings<small>Start your own instrument again</small></div><button class="pill-btn" id="resetBtn">Clear</button></div>
       <p style="margin:14px 0 0;font-size:12.5px">Air mode only tracks hand positions on this phone. Nothing is recorded or uploaded. Anonymous usage counts, like which instrument you open, help improve the app. They never include camera, sound or video. · <a href="../">Tidewalker, the calm mode</a></p>
+      <p style="margin:8px 0 0;font-size:11.5px;opacity:.7">Sounds: drums and harp from the Versilian Community Sample Library (CC0). Guitar and sitar from FluidR3 GM by Frank Wen (CC BY 3.0).</p>
       <button class="btn" data-close>Close</button>
     </div>
   </div>
@@ -288,20 +289,44 @@
       harp: { exc: 0.38, t60: (f) => clamp(6 - f / 180, 1.8, 6), mix: 0.52 },
       sitar: { exc: 0.92, t60: (f) => clamp(7.5 - f / 140, 2.5, 7.5), mix: 0.5, buzz: true }
     };
+    // Recorded samples: drums and harp from VCSL (CC0), guitar and sitar from FluidR3 GM by Frank Wen (CC BY 3.0)
+    const SAMPLE_MAP = {"guitar":[[40,"gtr_40.mp3",5.5],[43,"gtr_43.mp3",4.5],[46,"gtr_46.mp3",2.6],[49,"gtr_49.mp3",2.8],[52,"gtr_52.mp3",1.8],[55,"gtr_55.mp3",2.5],[58,"gtr_58.mp3",2.1],[61,"gtr_61.mp3",5.0],[64,"gtr_64.mp3",3.5],[67,"gtr_67.mp3",4.0],[70,"gtr_70.mp3",3.4],[73,"gtr_73.mp3",1.3],[76,"gtr_76.mp3",2.1]],"sitar":[[36,"sit_36.mp3",-0.3],[39,"sit_39.mp3",-0.6],[42,"sit_42.mp3",-0.8],[45,"sit_45.mp3",-1.0],[48,"sit_48.mp3",-1.2],[51,"sit_51.mp3",-1.3],[54,"sit_54.mp3",-1.3],[57,"sit_57.mp3",-2.0],[60,"sit_60.mp3",3.7],[63,"sit_63.mp3",2.5],[66,"sit_66.mp3",-1.2],[69,"sit_69.mp3",1.2]],"harp":[[41,"harp_41.mp3",-7.3],[45,"harp_45.mp3",-2.7],[48,"harp_48.mp3",-2.6],[52,"harp_52.mp3",-3.3],[55,"harp_55.mp3",-6.7],[59,"harp_59.mp3",-11.6],[62,"harp_62.mp3",-12.0],[65,"harp_65.mp3",-0.9],[69,"harp_69.mp3",-9.5],[72,"harp_72.mp3",-11.0],[76,"harp_76.mp3",-11.1],[79,"harp_79.mp3",-6.2]],"drums":{"kick":"drum_kick.mp3","snare":"drum_snare.mp3","tom1":"drum_tom1.mp3","tom2":"drum_tom2.mp3","hihat":"drum_hihat.mp3","crash":"drum_crash.mp3","ride":"drum_ride.mp3"}};
     const Sound = {
-      ctx: null, muted: false, cache: new Map(), rec: null,
+      ctx: null, muted: false, cache: new Map(), rec: null, samp: {}, sampLoading: {},
+      loadSamples(kind) {
+        if (!this.ctx || !kind || this.samp[kind] || this.sampLoading[kind] || !SAMPLE_MAP[kind]) return;
+        this.sampLoading[kind] = true; const ctx = this.ctx;
+        const decode = (ab) => new Promise((res, rej) => { try { const pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); } });
+        const prep = (buf) => { const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.01) i++; return Math.max(0, i - Math.floor(buf.sampleRate * 0.002)) / buf.sampleRate; };
+        const get = (f) => fetch('sounds/' + f).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(decode).then((buf) => ({ buf, off: prep(buf) }));
+        const src = SAMPLE_MAP[kind];
+        const jobs = Array.isArray(src) ? src.map(([m, f, c]) => get(f).then((o) => ({ m, c, ...o }))) : Object.entries(src).map(([k, f]) => get(f).then((o) => ({ k, ...o })));
+        Promise.all(jobs).then((list) => {
+          if (Array.isArray(src)) this.samp[kind] = list.sort((a, b) => a.m - b.m); else { const o = {}; list.forEach((x) => (o[x.k] = x)); this.samp[kind] = o; }
+        }).catch(() => { this.sampLoading[kind] = false; });
+      },
+      playSample(x, rate, startGain, pan, send, lp) {
+        const ctx = this.ctx, now = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = x.buf; src.playbackRate.value = rate;
+        const g = ctx.createGain(); g.gain.value = startGain; let n = src;
+        if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.3; src.connect(f); n = f; }
+        n.connect(g); let out = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); out = p; }
+        out.connect(this.bus); if (send) { const w = ctx.createGain(); w.gain.value = send; out.connect(w); w.connect(this.rev); }
+        src.start(now, x.off); src.onended = () => { try { out.disconnect(); } catch (_) {} };
+      },
       init() {
         if (this.ctx) { this.resume(); return; }
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
         const ctx = this.ctx = new AC();
         const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
-        const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 4; lim.attack.value = 0.003; lim.release.value = 0.2;
+        const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.18;
         this.out = ctx.createGain(); this.out.gain.value = this.muted ? 0 : 1; lim.connect(this.out); this.out.connect(ctx.destination);
         if (ctx.createMediaStreamDestination) { this.rec = ctx.createMediaStreamDestination(); this.out.connect(this.rec); }
         this.bus = ctx.createGain(); this.bus.gain.value = 0.85; this.bus.connect(lim);
         this.rev = ctx.createGain(); const conv = ctx.createConvolver(); conv.buffer = this.impulse(2.6, 3);
         const wet = ctx.createGain(); wet.gain.value = 0.3; this.rev.connect(conv); conv.connect(wet); wet.connect(lim);
         this.resume();
+        try { if (save.inst && INSTS[save.inst]) this.loadSamples(INSTS[save.inst].kind); } catch (_) {}
       },
       resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); },
       impulse(sec, decay) {
@@ -325,9 +350,16 @@
         for (let i = 0; i < n; i++) d[i] *= g * (i > n - fade ? (n - i) / fade : 1);
         this.cache.set(key, buf); return buf;
       },
-      warm(inst) { if (!this.ctx) return; const I = INSTS[inst]; const all = [...new Set([...I.base, ...(I.chords ? Object.values(I.chords).flat().filter((v) => v !== null) : [])])]; all.forEach((m, i) => setTimeout(() => this.string(hz(m), I.kind), i * 12)); },
+      warm(inst) { if (!this.ctx) return; const I = INSTS[inst]; this.loadSamples(I.kind); const all = [...new Set([...I.base, ...(I.chords ? Object.values(I.chords).flat().filter((v) => v !== null) : [])])]; all.forEach((m, i) => setTimeout(() => this.string(hz(m), I.kind), i * 12)); },
       pluck(freq, vel = 0.7, pan = 0, kind = 'harp', gain = 1) {
         if (!this.ctx || this.muted) return; this.resume();
+        const set = this.samp[kind];
+        if (set) {
+          const m = 69 + 12 * Math.log2(freq / 440); let best = set[0]; for (const x of set) if (Math.abs(x.m - m) < Math.abs(best.m - m)) best = x;
+          const rate = Math.pow(2, (m - best.m - best.c / 100) / 12), lift = { guitar: 0.42, sitar: 0.45, harp: 0.5 }[kind] || 0.5;
+          this.playSample(best, rate, (0.22 + vel * 0.62) * gain * lift, pan, kind === 'guitar' ? 0.16 : 0.26, 1600 + vel * 9000);
+          return;
+        }
         const ctx = this.ctx, now = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = this.string(freq, kind);
         const g = ctx.createGain(); g.gain.value = (0.18 + vel * 0.5) * gain;
         const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = (kind === 'harp' ? 1400 : 2200) + vel * 7000; f.Q.value = 0.3;
@@ -368,6 +400,14 @@
       noise() { if (this._noise) return this._noise; const n = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (this._noise = b); },
       drum(type, vel = 0.8, pan = 0) {
         if (!this.ctx || this.muted) return; this.resume();
+        const kit = this.samp.drums;
+        if (kit) {
+          const x = kit[type === 'floor' ? 'tom2' : type]; if (!x) return;
+          const rate = type === 'floor' ? 0.76 : 1, base = { kick: 0.85, snare: 0.62, hihat: 0.38, crash: 0.42, ride: 0.38, tom1: 0.6, tom2: 0.64, floor: 0.7 }[type] || 0.6;
+          this.playSample(x, rate * (0.98 + Math.random() * 0.04), (0.3 + vel * 0.75) * base, pan, type === 'kick' ? 0.04 : 0.14, type === 'hihat' || type === 'crash' || type === 'ride' ? 0 : 3500 + vel * 14000);
+          if (type === 'kick') { const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35 * (0.4 + vel * 0.6), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.32); }
+          return;
+        }
         const ctx = this.ctx, t = ctx.currentTime, v = 0.35 + vel * 0.65;
         const out = ctx.createGain(); out.gain.value = v;
         let node = out; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.7, 0.7); out.connect(p); node = p; }
@@ -1409,8 +1449,10 @@
     }
     let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(resize, 120); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { stopRec(); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else Sound.resume(); });
-    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo, PADS };
+    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo, PADS, Sound };
 
+    // iPhone and iPad only start sound from a finished tap, so unlock audio on every kind of gesture
+    ['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => addEventListener(ev, () => { Sound.init(); Sound.resume(); }, { capture: true, passive: true }));
     resize();
     Track.ev('app_open', { returning: !!save.inst });
     let sess0 = performance.now(), plays = { touch: 0, air: 0 }, firstPlay = false, mins = 0;

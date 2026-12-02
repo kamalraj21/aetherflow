@@ -1,0 +1,11 @@
+Air Instruments sound credits
+
+Drums (kick, snare, toms, hi-hat, cymbals) and concert harp:
+  Versilian Community Sample Library (VCSL) by Versilian Studios, https://github.com/sgossner/VCSL
+  License: CC0 1.0 Universal (public domain)
+
+Steel-string acoustic guitar and sitar:
+  FluidR3 GM SoundFont by Frank Wen, rendered by gleitz/midi-js-soundfonts
+  License: Creative Commons Attribution 3.0 (CC BY 3.0)
+
+Samples were trimmed, normalised and converted to mono MP3 for the web.
