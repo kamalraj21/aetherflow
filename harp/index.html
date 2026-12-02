@@ -647,7 +647,7 @@
         if (prev !== undefined && prev !== s) {
           // A slow, careful movement plays one string at a time; a quick swipe still strums
           const lp = S.lastPk.get(key), now = performance.now();
-          if (!(lp && lp.id !== st.id && (lp.tap ? speed < 750 && now - lp.t < 220 : speed < 450 && now - lp.t < 140))) { pluck(st, r.t, clamp(speed / 1400, 0.25, 1), source); S.lastPk.set(key, { t: now, id: st.id }); }
+          if (!(lp && lp.id !== st.id && (lp.tap ? speed < 750 && now - lp.t < 350 : speed < 450 && now - lp.t < 140))) { pluck(st, r.t, clamp(speed / 1400, 0.25, 1), source); S.lastPk.set(key, { t: now, id: st.id }); }
         }
         sides.set(st.id, s);
       }
