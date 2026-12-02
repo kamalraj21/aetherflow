@@ -107,6 +107,8 @@
     .chip:active { transform: scale(.92); }
     .chip.on { background: var(--k); color: #02101c; box-shadow: 0 0 16px var(--k); }
     .chip.pulse { animation: nudge 1s ease-in-out infinite; }
+    .tray-tabs { flex: none; } .tray-chords-note { font-size: 12.5px; color: var(--muted); padding: 7px 0; }
+    .chip.chord { min-width: 64px; font-size: 17px; }
     #trayTitle .want { color: #fde047; font-weight: 700; } #trayTitle .got { color: var(--muted); font-weight: 500; }
     .chip.need { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253,224,71,.55), 0 0 16px rgba(253,224,71,.35); }
     #doneBtn.pulse { animation: nudge 1s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(253,224,71,.6); }
@@ -182,8 +184,8 @@
   </div>
   <div id="buildTag" class="build-tag mono hidden">BUILD MODE</div>
   <div id="tray" class="tray glassy" aria-label="Notes you can add as strings">
-    <div class="tray-head"><b><span id="trayTitle">Tap a note to add a string</span><small id="trayAlt">Or stretch one with two fingers on the screen</small></b></div>
-    <div class="tray-tools"><div class="notes-set" id="notesSet"><button data-set="scale">Scale</button><button data-set="all12">All 12 ♯♭</button></div><div class="fills"><button data-fill="5">5 notes</button><button data-fill="all">All</button><button data-fill="clear">Clear</button></div></div>
+    <div class="tray-head"><b><span id="trayTitle">Tap a note to add a string</span><small id="trayAlt">Or stretch one with two fingers on the screen</small></b><div class="notes-set tray-tabs" id="trayTabs"><button data-tab="notes" class="on">Notes</button><button data-tab="chords">Chords</button></div></div>
+    <div class="tray-tools" id="trayTools"><div class="notes-set" id="notesSet"><button data-set="scale">Scale</button><button data-set="all12">All 12 ♯♭</button></div><div class="fills"><button data-fill="5">5 notes</button><button data-fill="all">All</button><button data-fill="clear">Clear</button></div></div>
     <div class="chips" id="chips"></div>
   </div>
 
@@ -275,6 +277,16 @@
           { name: '50s doo-wop', tag: 'G Em C D · classic ballad loop', type: 'chords', seq: ['G', 'Em', 'C', 'D', 'G', 'Em', 'C', 'D'] }
         ]
       },
+      electric: {
+        name: 'Electric Guitar', sub: '6 strings · power chords through an amp', kind: 'electric', base: [40, 45, 50, 55, 59, 64],
+        scale: [40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76],
+        chords: { E5: [40, 47, 52, 59, 64, 71], G5: [43, 50, 55, 62, 67, 74], A5: [45, 52, 57, 64, 69, 76], C5: [48, 55, 60, 67, 72, 79], D5: [50, 57, 62, 69, 74, 81] },
+        tunes: [
+          { name: 'Garage rock', tag: 'E5 G5 A5 · the classic rock move', type: 'chords', seq: ['E5', 'G5', 'A5', 'E5', 'G5', 'A5', 'D5', 'E5'] },
+          { name: 'Twelve-bar boogie', tag: 'A5 D5 E5 · blues in A', type: 'chords', seq: ['A5', 'A5', 'D5', 'A5', 'E5', 'D5', 'A5', 'E5'] },
+          { name: 'Stadium anthem', tag: 'Big, slow and loud', type: 'chords', seq: ['G5', 'D5', 'E5', 'C5', 'G5', 'D5', 'C5', 'G5'] }
+        ]
+      },
       harp: {
         name: 'Harp', sub: '9 strings · play melodies', kind: 'harp', base: [57, 59, 61, 62, 64, 66, 67, 69, 71],
         scale: [50, 52, 54, 55, 57, 59, 61, 62, 64, 66, 67, 69, 71, 73, 74, 76, 78],
@@ -311,6 +323,13 @@
           { name: 'Dhol chaal', tag: 'Bhangra groove', type: 'beat', bpm: 100, pat: ['kick', null, 'tom1', 'kick', null, 'tom1', 'kick', 'tom1'] },
           { name: 'Drum solo fill', tag: 'Round the toms, then crash', type: 'beat', bpm: 88, pat: ['tom1', 'tom1', 'tom2', 'tom2', 'floor', 'floor', 'kick', 'crash'] }
         ] },
+      tabla: { name: 'Tabla', sub: '8 bols · tap or strike in the air', kind: 'tabla', drums: true, base: [], scale: [],
+        tunes: [
+          { name: 'Dadra', tag: 'Folk taal', type: 'beat', bpm: 54, pat: ['dha', 'dhin', 'na', 'dha', 'tin', 'na'] },
+          { name: 'Keherwa', tag: 'Film and folk songs', type: 'beat', bpm: 58, pat: ['dha', 'ge', 'na', 'tin', 'na', 'ke', 'dhin', 'na'] },
+          { name: 'Rupak', tag: 'Starts on Tin', type: 'beat', bpm: 54, pat: ['tin', 'tin', 'na', 'dhin', 'na', 'dhin', 'na'] },
+          { name: 'Teentaal', tag: 'The king of taals', type: 'beat', bpm: 62, pat: ['dha', 'dhin', 'dhin', 'dha', 'dha', 'dhin', 'dhin', 'dha', 'dha', 'tin', 'tin', 'na', 'na', 'dhin', 'dhin', 'dha'] }
+        ] },
       custom: { name: 'Create your own', sub: 'Pick your notes, then play them', kind: 'harp', base: [], scale: [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78], tunes: [] }
     };
     // "Create your own" lessons: three short build lessons, then songs you build the strings for yourself
@@ -321,6 +340,8 @@
       ...['Twinkle Twinkle', 'Jingle Bells', 'Ode to Joy', 'Happy Birthday'].map((n) => ({ ...INSTS.harp.tunes.find((t) => t.name === n), name: 'Build & play · ' + n, song: n, build: true, tag: 'Add the notes it needs, then play it' }))
     ];
     const ICONS = {
+      electric: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M24 8l-9 15h7l-3 13 10-17h-7z" stroke-linejoin="round"/></svg>',
+      tabla: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><ellipse cx="15" cy="17" rx="8" ry="3"/><path d="M7 17v11c0 2 4 4 8 4s8-2 8-4V17"/><ellipse cx="30" cy="21" rx="6" ry="2.4"/><path d="M24 21v8c0 1.6 3 3 6 3s6-1.4 6-3v-8"/></svg>',
       guitar: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 13h26M9 18h26M9 23h26M9 28h26M9 33h26" stroke-linecap="round"/></svg>',
       harp: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M9 11h12M9 16h16M9 21h20M9 26h24M9 31h27" stroke-linecap="round"/></svg>',
       sitar: '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><circle cx="31" cy="29" r="6"/><path d="M8 14l20 12M8 18l19 10M8 22l18 8" stroke-linecap="round"/></svg>',
@@ -339,6 +360,7 @@
     // Sound: plucked strings (Karplus-Strong) with per-instrument tone
     const TONE = {
       guitar: { exc: 0.7, t60: (f) => clamp(5 - f / 220, 1.4, 5), mix: 0.5 },
+      electric: { exc: 0.8, t60: (f) => clamp(6 - f / 220, 2, 6), mix: 0.5 },
       harp: { exc: 0.38, t60: (f) => clamp(6 - f / 180, 1.8, 6), mix: 0.52 },
       sitar: { exc: 0.92, t60: (f) => clamp(7.5 - f / 140, 2.5, 7.5), mix: 0.5, buzz: true }
     };
@@ -347,6 +369,7 @@
     const Sound = {
       ctx: null, muted: false, cache: new Map(), rec: null, samp: {}, sampLoading: {},
       loadSamples(kind) {
+        if (kind === 'electric') kind = 'guitar';
         if (!this.ctx || !kind || this.samp[kind] || this.sampLoading[kind] || !SAMPLE_MAP[kind]) return;
         this.sampLoading[kind] = true; const ctx = this.ctx;
         const decode = (ab) => new Promise((res, rej) => { try { const pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); } catch (e) { rej(e); } });
@@ -358,12 +381,12 @@
           if (Array.isArray(src)) this.samp[kind] = list.sort((a, b) => a.m - b.m); else { const o = {}; list.forEach((x) => (o[x.k] = x)); this.samp[kind] = o; }
         }).catch(() => { this.sampLoading[kind] = false; });
       },
-      playSample(x, rate, startGain, pan, send, lp) {
+      playSample(x, rate, startGain, pan, send, lp, dest) {
         const ctx = this.ctx, now = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = x.buf; src.playbackRate.value = rate;
         const g = ctx.createGain(); g.gain.value = startGain; let n = src;
         if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.3; src.connect(f); n = f; }
         n.connect(g); let out = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); out = p; }
-        out.connect(this.bus); if (send) { const w = ctx.createGain(); w.gain.value = send; out.connect(w); w.connect(this.rev); }
+        out.connect(dest || this.bus); if (send) { const w = ctx.createGain(); w.gain.value = send; out.connect(w); w.connect(this.rev); }
         src.start(now, x.off); src.onended = () => { try { out.disconnect(); } catch (_) {} };
       },
       init() {
@@ -378,6 +401,14 @@
         this.bus = ctx.createGain(); this.bus.gain.value = 0.85; this.bus.connect(lim);
         this.rev = ctx.createGain(); const conv = ctx.createConvolver(); conv.buffer = this.impulse(2.6, 3);
         const wet = ctx.createGain(); wet.gain.value = 0.3; this.rev.connect(conv); conv.connect(wet); wet.connect(lim);
+        // Electric guitar amp: drive, then a speaker-cabinet tone
+        this.amp = ctx.createGain(); this.amp.gain.value = 2.4;
+        const ws = ctx.createWaveShaper(), n = 2048, curve = new Float32Array(n), k = 26; for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); } ws.curve = curve; ws.oversample = '4x';
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
+        const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 850; mid.Q.value = 0.8; mid.gain.value = 4;
+        const cab = ctx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 4600; cab.Q.value = 0.7;
+        const post = ctx.createGain(); post.gain.value = 0.16; const ampWet = ctx.createGain(); ampWet.gain.value = 0.18;
+        this.amp.connect(hp); hp.connect(ws); ws.connect(mid); mid.connect(cab); cab.connect(post); post.connect(this.bus); post.connect(ampWet); ampWet.connect(this.rev);
         this.resume();
         try { if (save.inst && INSTS[save.inst]) this.loadSamples(INSTS[save.inst].kind); } catch (_) {}
       },
@@ -406,7 +437,12 @@
       warm(inst) { if (!this.ctx) return; const I = INSTS[inst]; this.loadSamples(I.kind); const all = [...new Set([...I.base, ...(I.chords ? Object.values(I.chords).flat().filter((v) => v !== null) : [])])]; all.forEach((m, i) => setTimeout(() => this.string(hz(m), I.kind), i * 12)); },
       pluck(freq, vel = 0.7, pan = 0, kind = 'harp', gain = 1) {
         if (!this.ctx || this.muted) return; this.resume();
-        const set = this.samp[kind];
+        const set = this.samp[kind === 'electric' ? 'guitar' : kind];
+        if (set && kind === 'electric') {
+          const m = 69 + 12 * Math.log2(freq / 440); let best = set[0]; for (const x of set) if (Math.abs(x.m - m) < Math.abs(best.m - m)) best = x;
+          this.playSample(best, Math.pow(2, (m - best.m - best.c / 100) / 12), (0.3 + vel * 0.6) * gain, pan, 0, 2400 + vel * 6000, this.amp);
+          return;
+        }
         if (set) {
           const m = 69 + 12 * Math.log2(freq / 440); let best = set[0]; for (const x of set) if (Math.abs(x.m - m) < Math.abs(best.m - m)) best = x;
           const rate = Math.pow(2, (m - best.m - best.c / 100) / 12), lift = { guitar: 0.42, sitar: 0.45, harp: 0.5 }[kind] || 0.5;
@@ -489,6 +525,36 @@
         else { const f = { tom1: 230, tom2: 170, floor: 112 }[type] || 160; tone('sine', f * 1.5, f, 0.18, 0.55, 0.95); noise(0.04, 0.2, 'lowpass', 2400); }
         setTimeout(() => { try { node.disconnect(); wet.disconnect(); } catch (_) {} }, 2500);
       },
+      // Tabla, modelled: the right drum (dayan) rings in near-harmonic overtones, the left (bayan) is deep with a pitch bend
+      tabla(k, vel = 0.8, pan = 0) {
+        if (!this.ctx || this.muted) return; this.resume();
+        const ctx = this.ctx, t = ctx.currentTime, out = ctx.createGain(); out.gain.value = 0.3 + vel * 0.55;
+        let node = out; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.6, 0.6); out.connect(p); node = p; }
+        node.connect(this.bus); const wet = ctx.createGain(); wet.gain.value = 0.22; node.connect(wet); wet.connect(this.rev);
+        const mode = (f, amp, dec, bend = 0) => {
+          const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t); if (bend) o.frequency.exponentialRampToValueAtTime(f * (1 + bend), t + dec * 0.5);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+          o.connect(g); g.connect(out); o.start(t); o.stop(t + dec + 0.05);
+        };
+        const click = (dec, peak, type, f) => {
+          const src = ctx.createBufferSource(); src.buffer = this.noise(); const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+          src.connect(fl); fl.connect(g); g.connect(out); src.start(t, Math.random()); src.stop(t + dec + 0.05);
+        };
+        const f0 = 293.7;
+        const na = () => { [1, 2, 3, 4, 5].forEach((h, i) => mode(f0 * h * (1 + i * 0.004), [0.6, 0.45, 0.34, 0.2, 0.12][i], [0.55, 0.42, 0.32, 0.24, 0.16][i])); click(0.012, 0.45, 'highpass', 2600); };
+        const tin = () => { mode(f0, 0.7, 1.0); mode(f0 * 2, 0.22, 0.5); mode(f0 * 3, 0.1, 0.32); click(0.008, 0.2, 'bandpass', 2000); };
+        const ge = () => { mode(96, 0.9, 0.75, 0.32); mode(192, 0.22, 0.35, 0.3); click(0.012, 0.2, 'lowpass', 700); };
+        ({
+          na, tin, ge,
+          tun: () => { mode(f0, 0.9, 1.4); mode(f0 * 2, 0.07, 0.4); click(0.006, 0.12, 'lowpass', 1500); },
+          te: () => { mode(f0, 0.35, 0.06); mode(f0 * 2, 0.22, 0.05); click(0.03, 0.5, 'bandpass', 2400); },
+          ke: () => { click(0.035, 0.65, 'lowpass', 900); mode(85, 0.45, 0.07); },
+          dha: () => { na(); ge(); },
+          dhin: () => { tin(); ge(); }
+        }[k] || na)();
+        setTimeout(() => { try { node.disconnect(); wet.disconnect(); } catch (_) {} }, 2200);
+      },
       setMuted(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.05); }
     };
 
@@ -527,7 +593,7 @@
     function layoutFor(key) {
       const inst = INSTS[key], n = inst.base.length; if (!n) return [];
       return inst.base.map((m, i) => {
-        if (key === 'guitar') { const y = 0.24 + 0.42 * i / (n - 1); return { x1: 0.2, y1: y, x2: 0.93, y2: y + 0.006, midi: m, w: 1.9 - i * 0.16, idx: i }; }
+        if (inst.kind === 'guitar' || inst.kind === 'electric') { const y = 0.24 + 0.42 * i / (n - 1); return { x1: 0.2, y1: y, x2: 0.93, y2: y + 0.006, midi: m, w: 1.9 - i * 0.16, idx: i }; }
         const y = 0.24 + 0.44 * (n - 1 - i) / (n - 1);
         if (key === 'harp') { const len = 0.86 - 0.4 * i / (n - 1); return { x1: 0.07, y1: y + 0.008, x2: 0.07 + len, y2: y - 0.008, midi: m, w: 1.4 - i * 0.05 }; }
         return { x1: 0.08, y1: y + 0.012, x2: 0.92, y2: y - 0.012, midi: m, w: 1.2 };
@@ -540,7 +606,7 @@
       return list.map((m, i) => {
         const y = n === 1 ? 0.44 : bot - (bot - top) * i / (n - 1);
         const f = hi === lo ? 0.5 : (m - lo) / (hi - lo), len = 0.84 - 0.36 * f;
-        return { x1: 0.08, y1: y + 0.008, x2: 0.08 + len, y2: y - 0.008, midi: m, w: 1.45 - f * 0.45 };
+        const x0 = hasChords() ? 0.2 : 0.08; return { x1: x0, y1: y + 0.008, x2: x0 + len * (0.92 - x0) / 0.84, y2: y - 0.008, midi: m, w: 1.45 - f * 0.45 };
       });
     }
     function relayout() {
@@ -560,6 +626,20 @@
     function removeNote(m) { const st = S.strings.find((s) => !s.dying && s.base === m && !s.free) || S.strings.find((s) => !s.dying && s.base === m); if (st) removeString(st); }
     function renderTray() {
       const box = $('chips'); if (!box) return;
+      const tab = S.trayTab || 'notes';
+      document.querySelectorAll('#trayTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+      $('trayTools').classList.toggle('hidden', tab === 'chords');
+      if (tab === 'chords') {
+        const sig = 'chords' + I().kind;
+        if (box.dataset.inst !== sig) {
+          box.dataset.inst = sig; box.textContent = '';
+          CHORD_MENU(I().kind).forEach((name) => { const b = document.createElement('button'); b.className = 'chip chord'; b.dataset.c = name; b.style.setProperty('--k', noteColor(60 + CHORD_PC[name][0])); b.textContent = name; const sm = document.createElement('small'); sm.className = 'mono'; sm.textContent = name.endsWith('5') ? 'power' : name.endsWith('m') ? 'minor' : 'major'; b.append(sm); box.append(b); });
+        }
+        box.querySelectorAll('.chip').forEach((b) => { b.classList.toggle('on', (save.customChords || []).includes(b.dataset.c)); b.classList.remove('need', 'pulse'); });
+        $('trayTitle').textContent = 'Tap chords to add chord buttons'; $('trayAlt').textContent = 'Each chord moves every string to its nearest chord note';
+        return;
+      }
+      if (!(S.guide && S.guide.type === 'buildsong')) $('trayTitle').textContent = 'Tap a note to add a string';
       const have = new Set(S.strings.filter((s) => !s.dying).map((s) => s.base));
       const notes = trayNotes(), sig = save.inst + notes.join();
       document.querySelectorAll('#notesSet button').forEach((b) => b.classList.toggle('on', (b.dataset.set === 'all12') === !!save.chromatic));
@@ -699,19 +779,37 @@
     }
 
     // Chords (guitar)
+    const CHORD_PC = { C: [0, 4, 7], D: [2, 6, 9], E: [4, 8, 11], F: [5, 9, 0], G: [7, 11, 2], A: [9, 1, 4], Am: [9, 0, 4], Bm: [11, 2, 6], Dm: [2, 5, 9], Em: [4, 7, 11], E5: [4, 11], G5: [7, 2], A5: [9, 4], C5: [0, 7], D5: [2, 9], B5: [11, 6] };
+    const CHORD_MENU = (kind) => (kind === 'electric' ? ['E5', 'G5', 'A5', 'C5', 'D5', 'B5', 'G', 'C', 'D', 'Em', 'Am'] : ['G', 'C', 'D', 'Em', 'Am', 'F', 'A', 'E', 'Dm', 'Bm']);
+    const isCustom = () => save.inst === 'custom';
+    const hasChords = () => (isCustom() ? !!(save.customChords && save.customChords.length) : !!I().chords);
+    const chordNames = () => (isCustom() ? save.customChords || [] : Object.keys(I().chords || {}));
+    function nearestTone(m, pcs) { for (let d = 0; d <= 6; d++) { if (pcs.includes(((m + d) % 12 + 12) % 12)) return m + d; if (pcs.includes(((m - d) % 12 + 12) % 12)) return m - d; } return m; }
+    function toggleCustomChord(name) {
+      save.customChords = save.customChords || [];
+      const i = save.customChords.indexOf(name);
+      if (i >= 0) save.customChords.splice(i, 1); else if (save.customChords.length >= 6) { hint('Up to 6 chords. Tap one to remove it first', 2500); return; } else save.customChords.push(name);
+      persist(); renderTray(); renderChords(); relayout(); Track.ev('chord_set', { n: save.customChords.length });
+    }
     function renderChords() {
-      const box = $('chords'), ch = I().chords; box.textContent = '';
-      box.classList.toggle('hidden', !ch || S.mode !== 'play');
-      if (!ch) return;
-      Object.keys(ch).forEach((name) => {
-        const b = document.createElement('button'); b.textContent = name; b.dataset.c = name; b.style.setProperty('--k', noteColor(ch[name].find((v) => v !== null) % 12 + 60));
-        const root = { G: 55, C: 60, D: 62, Em: 64, Am: 57 }[name]; if (root) b.style.setProperty('--k', noteColor(root));
+      const box = $('chords'); box.textContent = '';
+      box.classList.toggle('hidden', !hasChords() || S.mode !== 'play');
+      if (!hasChords()) return;
+      chordNames().forEach((name) => {
+        const b = document.createElement('button'); b.textContent = name; b.dataset.c = name; b.style.setProperty('--k', noteColor(60 + (CHORD_PC[name] ? CHORD_PC[name][0] : 0)));
         b.addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.init(); stopDemo(); selectChord(S.chord === name ? null : name); });
         box.append(b);
       });
     }
     function selectChord(name) {
-      S.chord = name; const ch = I().chords; if (!ch) return;
+      S.chord = name;
+      if (isCustom()) {
+        for (const st of S.strings) { if (st.dying) continue; st.muted = false; st.midi = name && CHORD_PC[name] ? nearestTone(st.base, CHORD_PC[name]) : st.base; }
+        document.querySelectorAll('#chords button').forEach((b) => b.classList.toggle('on', b.dataset.c === name));
+        if (S.guide && S.guide.type === 'chords') updateGuideUI();
+        return;
+      }
+      const ch = I().chords; if (!ch) return;
       for (const st of S.strings) {
         if (st.idx === undefined) continue;
         const m = name ? ch[name][st.idx] : st.base;
@@ -753,11 +851,18 @@
       { k: 'snare', n: 'Snare', x: 0.3, y: 0.53, r: 0.17, c: '#fb7185' }, { k: 'floor', n: 'Floor', x: 0.72, y: 0.53, r: 0.17, c: '#818cf8' },
       { k: 'kick', n: 'Kick', x: 0.5, y: 0.7, r: 0.2, c: '#38bdf8' }
     ];
+    const TABLA_PADS = [
+      { k: 'na', n: 'Na', d: 'ना', x: 0.27, y: 0.21, r: 0.16, c: '#fbbf24' }, { k: 'tin', n: 'Tin', d: 'तिन', x: 0.73, y: 0.21, r: 0.16, c: '#fb923c' },
+      { k: 'te', n: 'Te', d: 'ते', x: 0.17, y: 0.37, r: 0.12, c: '#facc15' }, { k: 'tun', n: 'Tun', d: 'तुन', x: 0.5, y: 0.36, r: 0.13, c: '#fdba74' }, { k: 'dhin', n: 'Dhin', d: 'धिन', x: 0.83, y: 0.37, r: 0.12, c: '#f472b6' },
+      { k: 'dha', n: 'Dha', d: 'धा', x: 0.3, y: 0.53, r: 0.16, c: '#e879f9' }, { k: 'ke', n: 'Ke', d: 'के', x: 0.72, y: 0.53, r: 0.14, c: '#a78bfa' },
+      { k: 'ge', n: 'Ge', d: 'गे', x: 0.5, y: 0.7, r: 0.2, c: '#818cf8' }
+    ];
+    const curPads = () => (I().kind === 'tabla' ? TABLA_PADS : PADS), padOf = (k) => curPads().find((p) => p.k === k);
     const padPx = (p) => { const u = Math.min(S.w, S.h * 0.56), ox = (S.w - u) / 2; return { x: ox + p.x * u, y: p.y * S.h, r: p.r * u }; };
-    function padAt(x, y, slack = 1.12) { let best = null, bd = Infinity; for (const p of PADS) { const q = padPx(p), d = Math.hypot(x - q.x, y - q.y) / q.r; if (d < slack && d < bd) { bd = d; best = p; } } return best; }
+    function padAt(x, y, slack = 1.12) { let best = null, bd = Infinity; for (const p of curPads()) { const q = padPx(p), d = Math.hypot(x - q.x, y - q.y) / q.r; if (d < slack && d < bd) { bd = d; best = p; } } return best; }
     function hitPad(p, vel, source) {
       const q = padPx(p); p.hit = performance.now(); p.v = vel;
-      Sound.drum(p.k, vel, (q.x / S.w) * 2 - 1);
+      if (I().kind === 'tabla') Sound.tabla(p.k, vel, (q.x / S.w) * 2 - 1); else Sound.drum(p.k, vel, (q.x / S.w) * 2 - 1);
       spark(q.x, q.y, 6 + vel * 10, 0.9 + vel * 0.8, p.c); S.rings.push({ x: q.x, y: q.y, r: q.r * 0.6, a: 0.8, c: p.c });
       S.washes.push({ x: q.x, y: q.y, c: p.c, life: 1, r: Math.max(S.w, S.h) * (0.35 + vel * 0.25) }); if (S.washes.length > 10) S.washes.shift();
       if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} }
@@ -783,7 +888,7 @@
     function drawPads(now) {
       if (!I().drums) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const p of PADS) {
+      for (const p of curPads()) {
         const q = padPx(p), age = p.hit ? (now - p.hit) / 1000 : 9, f = Math.exp(-age * 7) * (p.v || 0.8), r = q.r * (1 + f * 0.08);
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.18 + f * 0.6; ctx.drawImage(glow(p.c), q.x - r * 1.5, q.y - r * 1.5, r * 3, r * 3);
@@ -791,7 +896,7 @@
         ctx.globalAlpha = 0.55 + f * 0.4; ctx.fillStyle = 'rgba(4,14,30,.72)'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1; ctx.strokeStyle = p.c; ctx.lineWidth = 2 + f * 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke();
         ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, r * 0.72, 0, TAU); ctx.stroke();
-        ctx.globalAlpha = 0.85 + f * 0.15; ctx.fillStyle = f > 0.15 ? '#ffffff' : p.c; ctx.font = `700 ${Math.round(clamp(q.r * 0.24, 12, 17))}px ui-monospace, Menlo, monospace`; ctx.fillText(p.n.toUpperCase(), q.x, q.y);
+        ctx.globalAlpha = 0.85 + f * 0.15; ctx.fillStyle = f > 0.15 ? '#ffffff' : p.c; ctx.font = `700 ${Math.round(clamp(q.r * 0.24, 12, 17))}px ui-monospace, Menlo, monospace`; ctx.fillText(p.n.toUpperCase(), q.x, p.d ? q.y - q.r * 0.14 : q.y); if (p.d) { ctx.globalAlpha *= 0.8; ctx.font = `600 ${Math.round(clamp(q.r * 0.26, 12, 18))}px system-ui, sans-serif`; ctx.fillText(p.d, q.x, q.y + q.r * 0.2); }
       }
       ctx.globalAlpha = 1;
     }
@@ -910,7 +1015,7 @@
     function stopPlayback() { playTimers.forEach(clearTimeout); playTimers = []; }
     function playTune(t) {
       stopPlayback(); closeAll();
-      if (t.type === 'beat') { const step = 30000 / t.bpm; for (let rep = 0; rep < 2; rep++) t.pat.forEach((k, j) => { if (k) playTimers.push(setTimeout(() => hitPad(PADS.find((p) => p.k === k), 0.85, 'demo'), (rep * t.pat.length + j) * step)); }); return; }
+      if (t.type === 'beat') { const step = 30000 / t.bpm; for (let rep = 0; rep < 2; rep++) t.pat.forEach((k, j) => { if (k) playTimers.push(setTimeout(() => hitPad(padOf(k), 0.85, 'demo'), (rep * t.pat.length + j) * step)); }); return; }
       let at = 0; const beat = 60000 / t.bpm;
       t.seq.forEach((m, i) => {
         playTimers.push(setTimeout(() => { const st = S.strings.find((x) => !x.dying && x.midi === m); if (st) pluck(st, 0.5, 0.75, 'demo'); if (t.lyr) hint(t.lyr.slice(Math.max(0, i - 2), i + 3).join(' '), 0); }, at));
@@ -944,7 +1049,7 @@
         e.done = true;
         if (e.tick) Sound.tick(e.tick);
         if (e.say) { hint(e.say); if (e.say.startsWith('Your')) { g.phase = 'play'; updateGuideUI(); } }
-        if (e.demo) hitPad(PADS.find((p) => p.k === e.demo), 0.8, 'demo');
+        if (e.demo) hitPad(padOf(e.demo), 0.8, 'demo');
       }
       const win = S.air ? 230 : 170, lag = S.air ? 90 : 25;
       for (const tg of g.targets) if (!tg.state && now > tg.t + lag + win) { tg.state = 3; g.miss++; g.combo = 0; popText(tg.k, 'Miss', '#94a3b8'); updateGuideUI(); }
@@ -965,7 +1070,7 @@
       popText(p.k, perfect ? 'Perfect!' : 'Good', perfect ? '#fde047' : '#67e8f9'); updateGuideUI();
     }
     const pops = [];
-    function popText(k, text, c) { const q = padPx(PADS.find((p) => p.k === k)); pops.push({ x: q.x, y: q.y - q.r - 6, text, c, t: performance.now() }); }
+    function popText(k, text, c) { const q = padPx(padOf(k)); pops.push({ x: q.x, y: q.y - q.r - 6, text, c, t: performance.now() }); }
     function drawBeatCues(now) {
       const g = S.guide;
       if (g && g.type === 'beat' && g.targets) {
@@ -973,7 +1078,7 @@
         let shown = 0;
         for (const tg of g.targets) {
           if (tg.state) continue; const ahead = tg.t - now; if (ahead > 1100 || shown > 2) continue; shown++;
-          const p = PADS.find((x) => x.k === tg.k), q = padPx(p), k = clamp(ahead / 1100, 0, 1), rr = q.r * (1 + k * 1.3);
+          const p = padOf(tg.k), q = padPx(p), k = clamp(ahead / 1100, 0, 1), rr = q.r * (1 + k * 1.3);
           ctx.globalAlpha = (1 - k) * 0.95; ctx.strokeStyle = p.c; ctx.lineWidth = 3 + (1 - k) * 3; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, TAU); ctx.stroke();
         }
         ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
@@ -1003,8 +1108,19 @@
     function chordY(name) { const b = document.querySelector(`#chords button[data-c="${name}"]`); if (!b) return 0.5; const r = b.getBoundingClientRect(); return (r.top + r.height / 2) / S.h; }
     function chordX() { const b = document.querySelector('#chords button'); if (!b) return 0.07; const r = b.getBoundingClientRect(); return (r.left + r.width / 2) / S.w; }
     function demoSteps(key) {
+      if (key === 'tabla') {
+        const at = (k) => { const q = padPx(padOf(k)); return [q.x / S.w, q.y / S.h]; };
+        const theka = ['dha', 'ge', 'na', 'tin', 'na', 'ke', 'dhin', 'na'];
+        return [
+          { dur: 800, cap: 'Tap a bol to play it. Na rings on the right drum…', path: [[0.5, 0.86], at('na')], hitPad: 'na' },
+          { dur: 700, cap: '…Ge booms on the left drum', path: ['prev', at('ge')], hitPad: 'ge' },
+          { dur: 700, cap: 'Dha is both together', path: ['prev', at('dha')], hitPad: 'dha' },
+          ...theka.map((k, i) => ({ dur: 380, cap: i === 0 ? 'String bols together into a theka: Keherwa' : undefined, path: ['prev', at(k)], hitPad: k })),
+          { dur: 2200, cap: 'Your turn. Try “Learn a taal” too', path: ['prev', 'prev'], end: true }
+        ];
+      }
       if (key === 'drums') {
-        const at = (k) => { const p = PADS.find((x) => x.k === k), q = padPx(p); return [q.x / S.w, q.y / S.h]; };
+        const at = (k) => { const p = padOf(k), q = padPx(p); return [q.x / S.w, q.y / S.h]; };
         const beat = ['kick', 'hihat', 'snare', 'hihat', 'kick', 'kick', 'snare', 'crash'];
         return [
           { dur: 800, cap: 'Tap a pad to hit it', path: [[0.5, 0.86], at('kick')], hitPad: 'kick' },
@@ -1016,19 +1132,19 @@
       }
       const live = S.strings.filter((s) => !s.dying), ys = live.map((s) => (s.y1 + s.y2) / 2);
       const top = (ys.length ? Math.min(...ys) : 0.3) - 0.06, bot = (ys.length ? Math.max(...ys) : 0.6) + 0.06;
-      if (key === 'guitar') {
-        const cx = chordX();
+      if (hasChords() && live.length) {
+        const cx = chordX(), cn = chordNames(), c1 = cn[0], c2 = cn[1] || cn[0], c3 = cn[2] || cn[0];
         return [
-          { dur: 1300, cap: 'Tap a chord…', path: [[0.5, 0.82], [cx, chordY('G')]], tapChord: 'G' },
+          { dur: 1300, cap: 'Tap a chord…', path: [[0.5, 0.82], [cx, chordY(c1)]], tapChord: c1 },
           { dur: 900, cap: '…then swipe down across the strings', path: [[0.55, top], [0.62, bot]], play: true },
-          { dur: 550, path: [[0.62, bot], [cx, chordY('C')]], tapChord: 'C' },
+          { dur: 550, path: [[0.62, bot], [cx, chordY(c2)]], tapChord: c2 },
           { dur: 900, cap: 'Change chords and keep strumming', path: [[0.55, top], [0.62, bot]], play: true },
-          { dur: 550, path: [[0.62, bot], [cx, chordY('D')]], tapChord: 'D' },
+          { dur: 550, path: [[0.62, bot], [cx, chordY(c3)]], tapChord: c3 },
           { dur: 900, path: [[0.6, bot], [0.55, top]], play: true },
           { dur: 1600, cap: 'Your turn', path: [[0.55, top], [0.55, top]], end: true }
         ];
       }
-      if (key === 'custom') {
+      if (key === 'custom' && !live.length) {
         const sc = I().scale, mid = Math.floor(sc.length / 2), notes = [sc[mid - 2], sc[mid], sc[mid + 2]].filter((v) => v !== undefined);
         const start = [0.5, 0.5];
         return [
@@ -1080,7 +1196,7 @@
         if (st.draw) createFromPx(st.path[0][0] * S.w, st.path[0][1] * S.h, x, y);
         if (st.tapChip) { addNote(st.tapChip); S.rings.push({ x, y, r: 6, a: 1 }); }
         if (st.tapDone) { setMode('play', true); S.rings.push({ x, y, r: 6, a: 1 }); }
-        if (st.hitPad) hitPad(PADS.find((p) => p.k === st.hitPad), 0.85, 'demo');
+        if (st.hitPad) hitPad(padOf(st.hitPad), 0.85, 'demo');
         d.i++; if (st.end) stopDemo();
       }
     }
@@ -1102,19 +1218,19 @@
       const building = custom && S.mode === 'build';
       $('modes').classList.add('hidden'); $('undoBtn').classList.add('hidden');
       $('remixBtn').classList.toggle('hidden', custom || !!I().drums);
-      $('tuneBtn').classList.toggle('hidden', building || !!(S.guide && S.guide.type === 'lesson') || !I().tunes.length); $('tuneTxt').textContent = I().drums ? 'Learn a beat' : custom ? 'Learn to build' : 'Learn a tune';
+      $('tuneBtn').classList.toggle('hidden', building || !!(S.guide && S.guide.type === 'lesson') || !I().tunes.length); $('tuneTxt').textContent = I().kind === 'tabla' ? 'Learn a taal' : I().drums ? 'Learn a beat' : custom ? 'Learn to build' : 'Learn a tune';
       $('editBtn').classList.toggle('hidden', !custom || building);
       $('doneBtn').classList.toggle('hidden', !building);
       $('tray').classList.toggle('show', building);
       $('buildTag').classList.toggle('hidden', !building);
       document.body.classList.toggle('building', building);
-      if (building) { renderTray(); $('trayAlt').textContent = S.air ? 'Or raise both index fingers and pull a string apart' : 'Or stretch one with two fingers on the screen'; }
+      if (building) { renderTray(); if ((S.trayTab || 'notes') === 'notes') $('trayAlt').textContent = S.air ? 'Or raise both index fingers and pull a string apart' : 'Or stretch one with two fingers on the screen'; }
     }
     function setMode(m, quiet) {
       if (save.inst !== 'custom') m = 'play';
       S.mode = m; document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
       updateBar();
-      $('chords').classList.toggle('hidden', !I().chords || m !== 'play');
+      $('chords').classList.toggle('hidden', !hasChords() || m !== 'play');
       if (!quiet) refreshHint(5000);
     }
     $('editBtn').addEventListener('click', () => { Sound.init(); stopDemo(); setMode('build'); Track.ev('build_open'); });
@@ -1125,6 +1241,8 @@
         Sound.init(); setMode('play', true); startTune({ ...g.song, type: 'notes', build: false }); hint('Now play it: the next string glows', 3000); return;
       }
       if (S.guide && S.guide.type === 'lesson') { S.guide = null; endGuideUI(); }
+      S.trayTab = 'notes';
+      if (hasChords() && !save.demo.customChords && S.strings.some((x) => !x.dying)) { save.demo.customChords = true; persist(); setMode('play', true); renderChords(); setTimeout(startDemo, 500); return; }
       Sound.init(); stopDemo(); setMode('play', true);
       const live = S.strings.filter((s) => !s.dying).sort((a, b) => b.base - a.base);
       live.forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 70));
@@ -1132,6 +1250,7 @@
     });
     $('chips').addEventListener('click', (e) => {
       const b = e.target.closest('.chip'); if (!b) return; Sound.init(); stopDemo();
+      if (b.dataset.c) { toggleCustomChord(b.dataset.c); return; }
       const m = +b.dataset.m; S.strings.some((s) => !s.dying && s.base === m) ? removeNote(m) : addNote(m);
     });
     document.querySelectorAll('.fills button').forEach((b) => b.addEventListener('click', () => {
@@ -1141,6 +1260,10 @@
       const pick = f === '5' ? sc.slice(Math.max(0, Math.floor(sc.length / 2) - 2), Math.max(0, Math.floor(sc.length / 2) - 2) + 5) : sc.slice(0, 12);
       pick.forEach((m, i) => setTimeout(() => addNote(m), 120 + i * 90));
     }));
+    $('trayTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return; Sound.init(); S.trayTab = b.dataset.tab; $('chips').dataset.inst = ''; renderTray(); updateBar();
+      if (S.trayTab === 'chords' && !(save.customChords || []).length) hint('Pick a few chords, like G, C and D', 3000);
+    });
     $('notesSet').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; Sound.init();
       save.chromatic = b.dataset.set === 'all12'; persist(); renderTray(); Track.ev('notes_set', { set: b.dataset.set });
@@ -1409,10 +1532,11 @@
     function refreshHint(ms = 5000) {
       if (S.demo || S.guide) return;
       const empty = !S.strings.some((s) => !s.dying);
-      if (I().drums) hint(S.air ? 'Strike down onto a pad with a fingertip, like a drumstick' : 'Tap the pads. Use two fingers for fills.', ms);
+      if (I().kind === 'tabla') hint(S.air ? 'Strike down onto a bol with a fingertip' : 'Tap the bols. Dha and Dhin play both drums at once.', ms);
+      else if (I().drums) hint(S.air ? 'Strike down onto a pad with a fingertip, like a drumstick' : 'Tap the pads. Use two fingers for fills.', ms);
       else if (S.mode === 'build') hint('');
       else if (empty) hint('Tap Edit strings to pick your notes', ms);
-      else if (I().chords) hint(S.air ? 'Tap a chord, then swipe a fingertip down the strings' : 'Tap a chord, then swipe to strum. Tap one string for a single note.', ms);
+      else if (hasChords()) hint(S.air ? 'Tap a chord, then swipe a fingertip down the strings' : 'Tap a chord, then swipe to strum. Tap one string for a single note.', ms);
       else hint(S.air ? 'Swipe a fingertip through the strings' : 'Swipe across the strings, or tap one string for a single note', ms);
     }
     function open(id) { closeAll(); $(id).classList.remove('hidden'); }
@@ -1433,7 +1557,7 @@
         b.addEventListener('click', () => {
           Sound.init(); closeAll(); stopDemo();
           const changed = k !== save.inst;
-          if (k === 'custom' && !(save.layouts.custom || []).length) { save.custom = null; INSTS.custom.kind = 'harp'; INSTS.custom.scale = [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78]; INSTS.custom.sargam = false; }
+          if (k === 'custom' && !(save.layouts.custom || []).length) { save.customChords = []; save.custom = null; INSTS.custom.kind = 'harp'; INSTS.custom.scale = [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78]; INSTS.custom.sargam = false; }
           loadInstrument(k);
           if (!save.demo[k]) setTimeout(startDemo, 900); else if (changed) setTimeout(() => refreshHint(), 700);
           maybeOffer();
@@ -1449,7 +1573,7 @@
       I().tunes.forEach((t) => {
         const b = document.createElement('button'); b.className = 'pick';
         b.innerHTML = '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M18 30V14l12-3v16" stroke-linecap="round"/><circle cx="15" cy="30" r="3"/><circle cx="27" cy="27" r="3"/></svg>';
-        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = (t.tag || '') + (t.type === 'lesson' ? (save.lessons && save.lessons[t.name] ? ' · ✓ done' : '') : ' · ' + (t.type === 'chords' ? `${t.seq.length} chords` : t.type === 'beat' ? `${t.bpm} BPM` : `${t.seq.length} notes`));
+        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = (t.tag || '') + (t.type === 'lesson' ? (save.lessons && save.lessons[t.name] ? ' · ✓ done' : '') : ' · ' + (t.type === 'chords' ? `${t.seq.length} chords` : t.type === 'beat' ? (I().kind === 'tabla' ? `${t.pat.length} beats` : `${t.bpm} BPM`) : `${t.seq.length} notes`));
         d.append(n, s); b.append(d); b.addEventListener('click', () => startTune(t)); list.append(b);
       });
       $('tunesIntro').textContent = save.inst === 'custom' ? 'Learn the three ways to make strings, then build an instrument for a song and play it.' : I().drums ? 'Listen to the beat once, then play it twice. Hit each pad as its ring closes.' : I().chords ? 'Tap the glowing chord, then strum. The words show where you are.' : 'The next string glows. Pluck it and the tune moves on, with the words to follow.';
@@ -1459,6 +1583,7 @@
       Sound.init(); stopDemo(); S.guide = null; endGuideUI();
       const src = I(), live = S.strings.filter((s) => !s.dying);
       save.custom = { kind: src.kind, scale: src.scale, sargam: !!src.sargam, from: src.name }; Track.ev('remix', { from: save.inst });
+      save.customChords = src.chords ? Object.keys(src.chords).filter((n) => CHORD_PC[n]).slice(0, 6) : [];
       save.layouts.custom = [...new Set(live.map((s) => s.base))];
       save.demo.custom = true;
       loadInstrument('custom'); setMode('build', true);
@@ -1629,7 +1754,7 @@
       const how = recAir ? ' with my hands in thin air' : '';
       const line = save.inst === 'custom'
         ? (save.custom && save.custom.from ? `I remixed a ${save.custom.from.toLowerCase()} into my own instrument made of light and played it${how} ✨` : `I built my own instrument out of strings of light and played it${how} ✨`)
-        : save.inst === 'drums' ? `I played drums made of light${how} 🥁` : `I played a ${I().name.toLowerCase()} made of light${how} ✨`;
+        : save.inst === 'drums' ? `I played drums made of light${how} 🥁` : save.inst === 'tabla' ? `I played tabla made of light${how} 🪘` : save.inst === 'electric' ? `I shredded an electric guitar made of light${how} ⚡` : `I played a ${I().name.toLowerCase()} made of light${how} ✨`;
       return `${line}\n${save.inst === 'custom' ? 'Make yours' : 'Try it'}: ${url}`;
     }
     function saveCap() { if (!capUrl) return; Track.ev('clip_save'); const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
@@ -1663,7 +1788,7 @@
     }
     let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(resize, 120); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { stopRec(); if (Sound.ctx) Sound.ctx.suspend().catch(() => {}); } else Sound.resume(); });
-    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo, PADS, Sound };
+    if (location.search.includes('debug')) window.__air = { S, getSave: () => save, loadInstrument, startTune, INSTS, startDemo, PADS, TABLA_PADS, curPads, Sound };
 
     // iPhone and iPad only start sound from a finished tap, so unlock audio on every kind of gesture
     ['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => addEventListener(ev, () => { Sound.init(); Sound.resume(); }, { capture: true, passive: true }));
