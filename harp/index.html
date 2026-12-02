@@ -47,6 +47,11 @@
     .hands.on i { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
 
     .guide { position: fixed; top: max(14px, var(--st)); left: 50%; transform: translateX(-50%); z-index: 11; width: max-content; max-width: 60vw; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 14px; font-size: 13px; }
+    .lyric { position: fixed; left: 0; right: 0; top: calc(max(14px, var(--st)) + 104px); z-index: 10; text-align: center; font-size: 20px; font-weight: 500; color: rgba(226,240,255,.5); text-shadow: 0 2px 14px rgba(0,0,0,.85); pointer-events: none; padding: 0 16px; white-space: nowrap; overflow: hidden; }
+    .lyric b { color: #fff; font-weight: 700; font-size: 26px; text-shadow: 0 0 18px rgba(103,232,249,.9); }
+    .lyric .done { color: rgba(103,232,249,.75); }
+    .res-stars { font-size: 40px; letter-spacing: 6px; text-align: center; color: #fde047; text-shadow: 0 0 18px rgba(253,224,71,.6); margin-bottom: 4px; }
+    .res-row { display: flex; gap: 8px; } .res-row .btn { flex: 1; }
     .guide b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .guide span { color: var(--muted); font-size: 12px; }
     .guide button { border: 0; background: rgba(255,255,255,.08); height: 30px; padding: 0 10px; border-radius: 9px; font-size: 12px; font-weight: 600; }
@@ -152,6 +157,7 @@
   <button id="airBtn" class="air-btn glassy" aria-label="Play with your hands in the air"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg><span id="airBtnText">Air</span></button>
   <button id="menuBtn" class="menu-btn" aria-label="Menu"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div id="guide" class="guide glassy hidden"><b id="guideName"></b><span id="guideStep" class="mono"></span><button id="guideExit">Exit</button></div>
+  <div id="lyric" class="lyric hidden"></div>
   <div id="chords" class="chords hidden"></div>
   <div id="hint" class="hint" aria-live="polite"></div>
 
@@ -168,7 +174,7 @@
     <div class="right-slot">
     <button id="doneBtn" class="soft-btn primary hidden"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Done</button>
     <button id="undoBtn" class="soft-btn glassy hidden"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>Undo</button>
-    <button id="tuneBtn" class="tune-btn glassy"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z"/></svg>Learn a tune</button>
+    <button id="tuneBtn" class="tune-btn glassy"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z"/></svg><span id="tuneTxt">Learn a tune</span></button>
     </div>
   </div>
   <div id="buildTag" class="build-tag mono hidden">BUILD MODE</div>
@@ -188,10 +194,20 @@
     </div>
   </div>
 
+  <div id="result" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Well played">
+    <div class="card">
+      <div id="resStars" class="res-stars"></div>
+      <h2 id="resTitle">Well played</h2>
+      <p id="resText"></p>
+      <button class="btn primary" id="resHear">▶ Hear how it should sound</button>
+      <div class="res-row"><button class="btn" id="resAgain">Play again</button><button class="btn" id="resNext">Next tune</button></div>
+      <button class="btn" data-close>Play freely</button>
+    </div>
+  </div>
   <div id="tunes" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Learn a tune">
     <div class="card">
       <h2>Learn a tune</h2>
-      <p>The next string glows. Pluck it and the tune moves on.</p>
+      <p id="tunesIntro">The next string glows. Pluck it and the tune moves on.</p>
       <div id="tuneList"></div>
       <button class="btn" data-close>Play freely</button>
     </div>
@@ -249,22 +265,49 @@
         name: 'Guitar', sub: '6 strings · tap a chord, then strum', kind: 'guitar', base: [40, 45, 50, 55, 59, 64],
         scale: [40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76],
         chords: { G: [43, 47, 50, 55, 59, 67], C: [40, 48, 52, 55, 60, 64], D: [42, 45, 50, 57, 62, 66], Em: [40, 47, 52, 55, 59, 64], Am: [40, 45, 52, 57, 60, 64] },
-        tunes: [{ name: 'Four-chord strum', type: 'chords', seq: ['G', 'D', 'Em', 'C', 'G', 'D', 'Em', 'C'] }]
+        tunes: [
+          { name: 'Happy Birthday', tag: 'Strum along', type: 'chords', seq: ['G', 'D', 'D', 'G', 'G', 'C', 'G', 'D', 'G'], lyr: ['Happy birthday', 'to you', 'Happy birthday', 'to you', 'Happy birthday', 'dear friend', 'Happy birthday', 'to…', 'you!'] },
+          { name: 'Jingle Bells', tag: '❄ Strum along', type: 'chords', seq: ['G', 'G', 'C', 'G', 'D', 'G'], lyr: ['Jingle bells, jingle bells', 'jingle all the way', 'Oh what fun it is to ride', 'in a one-horse', 'open sleigh…', 'hey!'] },
+          { name: 'The pop-hit chords', tag: 'G D Em C · heard in countless songs', type: 'chords', seq: ['G', 'D', 'Em', 'C', 'G', 'D', 'Em', 'C'] },
+          { name: '50s doo-wop', tag: 'G Em C D · classic ballad loop', type: 'chords', seq: ['G', 'Em', 'C', 'D', 'G', 'Em', 'C', 'D'] }
+        ]
       },
       harp: {
         name: 'Harp', sub: '9 strings · play melodies', kind: 'harp', base: [57, 59, 61, 62, 64, 66, 67, 69, 71],
         scale: [50, 52, 54, 55, 57, 59, 61, 62, 64, 66, 67, 69, 71, 73, 74, 76, 78],
         tunes: [
-          { name: 'Twinkle twinkle', type: 'notes', seq: [62, 62, 69, 69, 71, 71, 69, 67, 67, 66, 66, 64, 64, 62] },
-          { name: 'Happy birthday', type: 'notes', seq: [57, 57, 59, 57, 62, 61, 57, 57, 59, 57, 64, 62, 57, 57, 69, 66, 62, 61, 59, 67, 67, 66, 62, 64, 62] }
+          { name: 'Jingle Bells', tag: '❄ Seasonal', type: 'notes', bpm: 132,
+            seq: [66, 66, 66, 66, 66, 66, 66, 69, 62, 64, 66, 67, 67, 67, 67, 67, 66, 66, 66, 66, 66, 64, 64, 66, 64, 69],
+            dur: [1, 1, 2, 1, 1, 2, 1, 1, 1.5, 0.5, 4, 1, 1, 1.5, 0.5, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 1, 2, 2],
+            lyr: ['Jin', 'gle', 'bells,', 'jin', 'gle', 'bells,', 'jin', 'gle', 'all', 'the', 'way!', 'Oh', 'what', 'fun', 'it', 'is', 'to', 'ride', 'in', 'a', 'one', 'horse', 'o', 'pen', 'sleigh,', 'hey!'] },
+          { name: 'Twinkle Twinkle', tag: 'Easy', type: 'notes', bpm: 110,
+            seq: [62, 62, 69, 69, 71, 71, 69, 67, 67, 66, 66, 64, 64, 62], dur: [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2],
+            lyr: ['Twin', 'kle', 'twin', 'kle', 'lit', 'tle', 'star,', 'how', 'I', 'won', 'der', 'what', 'you', 'are'] },
+          { name: 'Happy Birthday', tag: 'For someone special', type: 'notes', bpm: 100,
+            seq: [57, 57, 59, 57, 62, 61, 57, 57, 59, 57, 64, 62, 57, 57, 69, 66, 62, 61, 59, 67, 67, 66, 62, 64, 62],
+            dur: [0.75, 0.25, 1, 1, 1, 2, 0.75, 0.25, 1, 1, 1, 2, 0.75, 0.25, 1, 1, 1, 1, 2, 0.75, 0.25, 1, 1, 1, 3],
+            lyr: ['Hap', 'py', 'birth', 'day', 'to', 'you,', 'hap', 'py', 'birth', 'day', 'to', 'you,', 'hap', 'py', 'birth', 'day', 'dear', 'fri', 'end,', 'hap', 'py', 'birth', 'day', 'to', 'you!'] },
+          { name: 'Ode to Joy', tag: 'Beethoven', type: 'notes', bpm: 120,
+            seq: [66, 66, 67, 69, 69, 67, 66, 64, 62, 62, 64, 66, 66, 64, 64, 66, 66, 67, 69, 69, 67, 66, 64, 62, 62, 64, 66, 64, 62, 62],
+            dur: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2] }
         ]
       },
       sitar: {
         name: 'Sitar', sub: 'Raag Yaman · with tanpura drone', kind: 'sitar', base: [48, 50, 52, 54, 55, 57, 59, 60], sargam: true,
         scale: [48, 50, 52, 54, 55, 57, 59, 60, 62, 64, 66, 67],
-        tunes: [{ name: 'Yaman, up and down', type: 'notes', seq: [48, 50, 52, 54, 55, 57, 59, 60, 60, 59, 57, 55, 54, 52, 50, 48] }]
+        tunes: [
+          { name: 'Yaman, up and down', tag: 'Aroha · Avaroha', type: 'notes', bpm: 96, seq: [48, 50, 52, 54, 55, 57, 59, 60, 60, 59, 57, 55, 54, 52, 50, 48], dur: [1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2] },
+          { name: 'Alankar warm-up', tag: 'Sa Re Ga, Re Ga Ma…', type: 'notes', bpm: 120, seq: [48, 50, 52, 50, 52, 54, 52, 54, 55, 54, 55, 57, 55, 57, 59, 57, 59, 60], dur: [1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 3] },
+          { name: 'Yaman phrase', tag: 'Ga Ma Pa, Dha Ni Sa…', type: 'notes', bpm: 90, seq: [52, 54, 55, 57, 59, 60, 59, 57, 55, 54, 52, 50, 48], dur: [1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 3] }
+        ]
       },
-      drums: { name: 'Air Drums', sub: '8 pads · strike down in the air, or tap', kind: 'drums', drums: true, base: [], scale: [], tunes: [] },
+      drums: { name: 'Air Drums', sub: '8 pads · strike down in the air, or tap', kind: 'drums', drums: true, base: [], scale: [],
+        tunes: [
+          { name: 'Boots & cats', tag: 'Easiest · kick, hat, snare', type: 'beat', bpm: 92, pat: ['kick', 'hihat', 'snare', 'hihat', 'kick', 'hihat', 'snare', 'hihat'] },
+          { name: 'Rock anthem', tag: 'Kick-kick-snare + crash', type: 'beat', bpm: 96, pat: ['kick', 'hihat', 'snare', 'hihat', 'kick', 'kick', 'snare', 'crash'] },
+          { name: 'Dhol chaal', tag: 'Bhangra groove', type: 'beat', bpm: 100, pat: ['kick', null, 'tom1', 'kick', null, 'tom1', 'kick', 'tom1'] },
+          { name: 'Drum solo fill', tag: 'Round the toms, then crash', type: 'beat', bpm: 88, pat: ['tom1', 'tom1', 'tom2', 'tom2', 'floor', 'floor', 'kick', 'crash'] }
+        ] },
       custom: { name: 'Create your own', sub: 'Pick your notes, then play them', kind: 'harp', base: [], scale: [50, 52, 54, 57, 59, 62, 64, 66, 69, 71, 74, 76, 78], tunes: [] }
     };
     const ICONS = {
@@ -317,7 +360,7 @@
         if (this.ctx) { this.resume(); return; }
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
-        const ctx = this.ctx = new AC();
+        let ctx; try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); } this.ctx = ctx;
         const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
         const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.18;
         this.out = ctx.createGain(); this.out.gain.value = this.muted ? 0 : 1; lim.connect(this.out); this.out.connect(ctx.destination);
@@ -605,7 +648,7 @@
     function loadInstrument(key, fresh = false) {
       const token = ++loadToken;
       if (save.inst !== key || !loadToken) Track.ev('instrument_open', { inst: key, fresh });
-      save.inst = key; S.strings = []; S.chord = null; S.guide = null; endGuideUI();
+      save.inst = key; S.strings = []; S.chord = null; S.guide = null; endGuideUI(); stopPlayback();
       applyCustomMeta();
       const saved = fresh ? [] : (save.layouts.custom || []);
       const list = key === 'custom' ? [...layoutCustom(saved.filter((o) => typeof o === 'number' || !o.free).map((o) => (typeof o === 'number' ? o : o.midi))), ...saved.filter((o) => o && o.free).map((o) => ({ ...o, w: 1.3 }))] : layoutFor(key);
@@ -707,17 +750,21 @@
       spark(q.x, q.y, 6 + vel * 10, 0.9 + vel * 0.8, p.c); S.rings.push({ x: q.x, y: q.y, r: q.r * 0.6, a: 0.8, c: p.c });
       S.washes.push({ x: q.x, y: q.y, c: p.c, life: 1, r: Math.max(S.w, S.h) * (0.35 + vel * 0.25) }); if (S.washes.length > 10) S.washes.shift();
       if (source === 'touch') { try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} }
-      if (source !== 'demo') countPlay(source);
+      if (source !== 'demo') { countPlay(source); judgeBeat(p, source); }
     }
     // A strike fires at the bottom of a quick downward stroke, so it lands on the pad you meant
     function airDrum(h, prev, tip, dt, now) {
       if (dt <= 0) return;
       const vy = (tip.y - prev.y) / dt, vx = (tip.x - prev.x) / dt; h.vy = h.vy === undefined ? vy : lerp(h.vy, vy, 0.6); h.vx = h.vx === undefined ? vx : lerp(h.vx, vx, 0.6);
       const thr = S.h * 0.85;
+      // After a hit, the hand has to slow or lift before the next stroke counts (no double hits)
+      if (h.armed === false) { if (h.vy < thr * 0.3) { h.armed = true; h.peak = 0; } return; }
       // Only a mostly downward stroke counts, so moving your hand across to another pad doesn't play
       if (h.vy > (h.peak || 0) && h.vy > Math.abs(h.vx) * 1.2) h.peak = h.vy;
-      if (h.peak > thr && h.vy < h.peak * 0.45) {
-        if (!h.lastHit || now - h.lastHit > 90) { const p = padAt(tip.x, tip.y, 1.35); if (p) { hitPad(p, clamp(h.peak / (S.h * 3), 0.3, 1), 'air'); h.lastHit = now; } }
+      // Fire as soon as the stroke starts to slow, or straight away if a fast stroke is already over a pad
+      const early = h.vy > thr * 1.9 && padAt(tip.x, tip.y, 1.0);
+      if (h.peak > thr && (h.vy < h.peak * 0.72 || early)) {
+        if (!h.lastHit || now - h.lastHit > 60) { const p = padAt(tip.x, tip.y, 1.35); if (p) { hitPad(p, clamp(h.peak / (S.h * 3), 0.3, 1), 'air'); h.lastHit = now; h.armed = false; } }
         h.peak = 0;
       }
       if (h.vy < thr * 0.2) h.peak = Math.max(0, h.vy);
@@ -759,24 +806,140 @@
 
     // Learn a tune
     function startTune(t) {
-      closeAll(); stopDemo(); setMode('play', true); S.guide = { ...t, i: 0, strums: 0 }; Track.ev('tune_start', { tune: t.name });
+      closeAll(); stopDemo(); stopPlayback(); setMode('play', true);
+      S.guide = { ...t, i: 0, strums: 0, t0: performance.now() }; Track.ev('tune_start', { tune: t.name });
       document.body.classList.add('guiding'); $('guide').classList.remove('hidden'); $('guideName').textContent = t.name;
       if (t.type === 'chords') selectChord(null);
+      if (t.type === 'beat') startBeat(S.guide);
       updateGuideUI();
+    }
+    // The words (or sargam) scroll along under the guide, with the current one lit up
+    function renderLyric() {
+      const g = S.guide, el = $('lyric');
+      if (!g || g.type === 'beat') { el.classList.add('hidden'); return; }
+      let words = g.lyr;
+      if (!words && g.type === 'notes' && I().sargam) words = g.seq.map(label);
+      if (!words) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden'); el.textContent = '';
+      const i = Math.min(g.i, words.length - 1), a = Math.max(0, i - 3), b = Math.min(words.length, i + 5);
+      for (let k = a; k < b; k++) {
+        const sp = document.createElement(k === i ? 'b' : 'span'); sp.textContent = words[k] + ' ';
+        if (k < i) sp.className = 'done'; el.append(sp);
+      }
     }
     function updateGuideUI() {
       const g = S.guide; if (!g) return;
+      if (g.type === 'beat') { $('guideStep').textContent = g.phase === 'play' ? (g.combo > 2 ? `Combo ${g.combo}` : '') : ''; renderLyric(); return; }
       $('guideStep').textContent = `${Math.min(g.i + 1, g.seq.length)}/${g.seq.length}`;
       document.querySelectorAll('#chords button').forEach((b) => b.classList.toggle('next', !!(g.type === 'chords' && b.dataset.c === g.seq[g.i] && S.chord !== g.seq[g.i])));
       if (g.type === 'chords') hint(S.chord === g.seq[g.i] ? `Now strum ${g.strums === 0 ? 'twice' : 'once more'}` : `Tap ${g.seq[g.i]}`);
-      else hint(S.air ? 'Pluck the glowing string' : 'Swipe across the glowing string');
+      else hint(S.air ? 'Pluck the glowing string' : 'Tap or swipe the glowing string');
+      renderLyric();
     }
-    function endGuideUI() { document.body.classList.remove('guiding'); $('guide').classList.add('hidden'); document.querySelectorAll('#chords button').forEach((b) => b.classList.remove('next')); }
+    function endGuideUI() { document.body.classList.remove('guiding'); $('guide').classList.add('hidden'); $('lyric').classList.add('hidden'); document.querySelectorAll('#chords button').forEach((b) => b.classList.remove('next')); }
+    function showResult(t, stars, text) {
+      S.lastTune = t;
+      $('resStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      $('resTitle').textContent = stars === 3 ? 'Brilliant!' : stars === 2 ? 'Nice one!' : 'Good start!';
+      $('resText').textContent = text;
+      $('resHear').classList.toggle('hidden', t.type === 'chords');
+      $('resHear').textContent = t.type === 'beat' ? '▶ Hear the beat' : '▶ Hear how it should sound';
+      setTimeout(() => open('result'), 900);
+    }
     function finishTune() {
-      const name = S.guide.name; S.guide = null; endGuideUI(); Track.ev('tune_done', { tune: name });
+      const g = S.guide; S.guide = null; endGuideUI();
+      const secs = (performance.now() - g.t0) / 1000;
+      Track.ev('tune_done', { tune: g.name, secs: Math.round(secs) });
       for (const st of S.strings) { const { ax, ay, bx, by } = P(st); for (let i = 0; i < 8; i++) { const u = Math.random(); spark(lerp(ax, bx, u), lerp(ay, by, u), 2, 1.2); } }
-      S.strings.filter((s) => !s.dying && !s.muted).forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 60));
-      hint(`You played “${name}”. Now play freely, or record it.`, 5000);
+      if (g.type === 'notes') {
+        // Stars for flow: how close you came to the song's own speed
+        const ideal = g.dur.reduce((a, b) => a + b, 0) * 60 / g.bpm, ratio = secs / ideal;
+        const stars = ratio < 2.2 ? 3 : ratio < 4 ? 2 : 1;
+        showResult(g, stars, `You played “${g.name}” in ${Math.round(secs)} seconds. ${stars < 3 ? 'Play it again to make it flow.' : 'That really flowed.'}`);
+      } else {
+        S.strings.filter((x) => !x.dying && !x.muted).forEach((st, i) => setTimeout(() => pluck(st, 0.5, 0.5, 'demo'), i * 60));
+        showResult(g, secs < g.seq.length * 3.5 ? 3 : secs < g.seq.length * 6 ? 2 : 1, `You strummed “${g.name}”. Now record yourself playing it.`);
+      }
+    }
+    // Hear it: the app plays the tune on your strings (or pads) at its real speed
+    let playTimers = [];
+    function stopPlayback() { playTimers.forEach(clearTimeout); playTimers = []; }
+    function playTune(t) {
+      stopPlayback(); closeAll();
+      if (t.type === 'beat') { const step = 30000 / t.bpm; for (let rep = 0; rep < 2; rep++) t.pat.forEach((k, j) => { if (k) playTimers.push(setTimeout(() => hitPad(PADS.find((p) => p.k === k), 0.85, 'demo'), (rep * t.pat.length + j) * step)); }); return; }
+      let at = 0; const beat = 60000 / t.bpm;
+      t.seq.forEach((m, i) => {
+        playTimers.push(setTimeout(() => { const st = S.strings.find((x) => !x.dying && x.midi === m); if (st) pluck(st, 0.5, 0.75, 'demo'); if (t.lyr) hint(t.lyr.slice(Math.max(0, i - 2), i + 3).join(' '), 0); }, at));
+        at += (t.dur ? t.dur[i] : 1) * beat;
+      });
+      playTimers.push(setTimeout(() => { hint('Your turn. Tap Learn to play it yourself', 4000); }, at + 400));
+    }
+    $('resHear').addEventListener('click', () => { if (S.lastTune) playTune(S.lastTune); });
+    $('resAgain').addEventListener('click', () => { if (S.lastTune) startTune(S.lastTune); });
+    $('resNext').addEventListener('click', () => { const list = I().tunes, i = list.indexOf(S.lastTune); startTune(list[(i + 1) % list.length]); });
+
+    // Drum lessons: listen to the beat once, then play it twice with rings that close on the beat
+    function startBeat(g) {
+      const step = 30000 / g.bpm, now = performance.now(), n = g.pat.length;
+      g.step = step; g.phase = 'count'; g.combo = 0; g.best = 0; g.perfect = 0; g.good = 0; g.miss = 0; g.pops = [];
+      g.events = []; g.targets = [];
+      const start = now + 900;
+      for (let q = 0; q < 4; q++) g.events.push({ t: start + q * step * 2, tick: q === 0 ? 2600 : 2000, say: q === 0 ? 'Listen…' : null });
+      const listen = start + 8 * step;
+      g.pat.forEach((k, j) => { if (k) g.events.push({ t: listen + j * step, demo: k }); });
+      const play = listen + n * step;
+      g.events.push({ t: play - 4 * step, say: 'Your turn! Hit as the ring closes' });
+      for (let q = 0; q < n; q++) g.events.push({ t: play + q * step * 2, tick: q % 2 ? 1800 : 2400 });
+      for (let rep = 0; rep < 2; rep++) g.pat.forEach((k, j) => { if (k) g.targets.push({ t: play + (rep * n + j) * step, k, state: 0 }); });
+      g.end = play + 2 * n * step + 500; g.playFrom = play - step;
+      hint('Get ready…');
+    }
+    function beatTick(now) {
+      const g = S.guide; if (!g || g.type !== 'beat') return;
+      for (const e of g.events) if (!e.done && now >= e.t) {
+        e.done = true;
+        if (e.tick) Sound.tick(e.tick);
+        if (e.say) { hint(e.say); if (e.say.startsWith('Your')) { g.phase = 'play'; updateGuideUI(); } }
+        if (e.demo) hitPad(PADS.find((p) => p.k === e.demo), 0.8, 'demo');
+      }
+      const win = S.air ? 230 : 170, lag = S.air ? 90 : 25;
+      for (const tg of g.targets) if (!tg.state && now > tg.t + lag + win) { tg.state = 3; g.miss++; g.combo = 0; popText(tg.k, 'Miss', '#94a3b8'); updateGuideUI(); }
+      if (now > g.end) {
+        const total = g.targets.length, score = (g.perfect + g.good * 0.6) / total, stars = score > 0.85 ? 3 : score > 0.6 ? 2 : 1;
+        S.guide = null; endGuideUI(); Track.ev('tune_done', { tune: g.name, score: Math.round(score * 100) });
+        showResult(g, stars, `${g.perfect} perfect · ${g.good} good · ${g.miss} missed. Best combo ${g.best}.`);
+      }
+    }
+    function judgeBeat(p, source) {
+      const g = S.guide; if (!g || g.type !== 'beat' || g.phase !== 'play') return;
+      const now = performance.now(), win = source === 'air' ? 230 : 170, lag = source === 'air' ? 90 : 25;
+      let best = null; for (const tg of g.targets) if (!tg.state && tg.k === p.k && Math.abs(now - lag - tg.t) < win && (!best || Math.abs(now - tg.t) < Math.abs(now - best.t))) best = tg;
+      if (!best) return;
+      const d = Math.abs(now - lag - best.t), perfect = d < (source === 'air' ? 110 : 70);
+      best.state = perfect ? 1 : 2; if (perfect) g.perfect++; else g.good++;
+      g.combo++; g.best = Math.max(g.best, g.combo);
+      popText(p.k, perfect ? 'Perfect!' : 'Good', perfect ? '#fde047' : '#67e8f9'); updateGuideUI();
+    }
+    const pops = [];
+    function popText(k, text, c) { const q = padPx(PADS.find((p) => p.k === k)); pops.push({ x: q.x, y: q.y - q.r - 6, text, c, t: performance.now() }); }
+    function drawBeatCues(now) {
+      const g = S.guide;
+      if (g && g.type === 'beat' && g.targets) {
+        ctx.globalCompositeOperation = 'lighter';
+        let shown = 0;
+        for (const tg of g.targets) {
+          if (tg.state) continue; const ahead = tg.t - now; if (ahead > 1100 || shown > 2) continue; shown++;
+          const p = PADS.find((x) => x.k === tg.k), q = padPx(p), k = clamp(ahead / 1100, 0, 1), rr = q.r * (1 + k * 1.3);
+          ctx.globalAlpha = (1 - k) * 0.95; ctx.strokeStyle = p.c; ctx.lineWidth = 3 + (1 - k) * 3; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, TAU); ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const o = pops[i], a = (now - o.t) / 700; if (a > 1) { pops.splice(i, 1); continue; }
+        ctx.globalAlpha = 1 - a; ctx.fillStyle = o.c; ctx.font = '800 18px ui-monospace, Menlo, monospace'; ctx.fillText(o.text, o.x, o.y - a * 26);
+      }
+      ctx.globalAlpha = 1;
     }
     function onPlayed(st) {
       const now = performance.now();
@@ -895,7 +1058,7 @@
       const building = custom && S.mode === 'build';
       $('modes').classList.add('hidden'); $('undoBtn').classList.add('hidden');
       $('remixBtn').classList.toggle('hidden', custom || !!I().drums);
-      $('tuneBtn').classList.toggle('hidden', custom || !I().tunes.length);
+      $('tuneBtn').classList.toggle('hidden', custom || !I().tunes.length); $('tuneTxt').textContent = I().drums ? 'Learn a beat' : 'Learn a tune';
       $('editBtn').classList.toggle('hidden', !custom || building);
       $('doneBtn').classList.toggle('hidden', !building);
       $('tray').classList.toggle('show', building);
@@ -985,7 +1148,7 @@
       if (!canCamera) { hint('Air mode needs the hosted https link. Touch works here.', 3500); return; }
       showHands(true, false, 'STARTING CAMERA');
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: isMobile ? 640 : 1280 }, height: { ideal: isMobile ? 480 : 720 } } });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: isMobile ? 640 : 1280 }, height: { ideal: isMobile ? 480 : 720 }, frameRate: { ideal: 60 } } });
         video.srcObject = stream; await video.play();
         S.cameraOn = true; S.air = true; updateAirUI();
         if (!S.tracker) {
@@ -1007,7 +1170,7 @@
     function camMap() { const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return null; const s = Math.max(S.w / vw, S.h / vh); return { vw, vh, s, ox: (S.w - vw * s) / 2, oy: (S.h - vh * s) / 2 }; }
     function trackHands(now) {
       if (!S.air || !S.tracker || video.readyState < 2) return;
-      if (now - lastDetect < 28 || video.currentTime === lastVT) return;
+      if (now - lastDetect < (I().drums ? 8 : 28) || video.currentTime === lastVT) return;
       lastVT = video.currentTime; lastDetect = now;
       let res; try { res = S.tracker.detectForVideo(video, now); } catch (_) { return; }
       const m = camMap(); if (!m) return;
@@ -1016,7 +1179,7 @@
         let key = (hd[i] && hd[i][0] && hd[i][0].categoryName) || 'h' + i; if (seen.has(key)) key += i; seen.add(key);
         const raw = lms.map((p) => ({ x: S.w - (m.ox + p.x * m.vw * m.s), y: m.oy + p.y * m.vh * m.s }));
         let h = S.hands.get(key);
-        const pts = h && now - h.seen < 200 ? raw.map((r, j) => ({ x: lerp(h.pts[j].x, r.x, 0.65), y: lerp(h.pts[j].y, r.y, 0.65) })) : raw;
+        const pts = h && now - h.seen < 200 && !I().drums ? raw.map((r, j) => ({ x: lerp(h.pts[j].x, r.x, 0.65), y: lerp(h.pts[j].y, r.y, 0.65) })) : raw;
         const scale = Math.max(24, Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y)), pd = Math.hypot(pts[4].x - pts[8].x, pts[4].y - pts[8].y);
         if (!h) { h = { key, born: now, seen: now, pts, pinch: false, draw: null }; S.hands.set(key, h); for (const j of [8, 12]) seedSides(key + j, pts[j].x, pts[j].y); }
         const dt = (now - h.seen) / 1000, prev = h.pts, wasPinch = h.pinch;
@@ -1236,9 +1399,10 @@
       I().tunes.forEach((t) => {
         const b = document.createElement('button'); b.className = 'pick';
         b.innerHTML = '<svg viewBox="0 0 44 44" fill="none" stroke="#67e8f9" stroke-width="1.6"><rect x="1" y="1" width="42" height="42" rx="12" stroke="rgba(103,232,249,.3)"/><path d="M18 30V14l12-3v16" stroke-linecap="round"/><circle cx="15" cy="30" r="3"/><circle cx="27" cy="27" r="3"/></svg>';
-        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = t.type === 'chords' ? `${t.seq.length} chord changes · strum twice each` : `${t.seq.length} notes`;
+        const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = t.name; const s = document.createElement('span'); s.textContent = (t.tag ? t.tag + ' · ' : '') + (t.type === 'chords' ? `${t.seq.length} chords` : t.type === 'beat' ? `${t.bpm} BPM` : `${t.seq.length} notes`);
         d.append(n, s); b.append(d); b.addEventListener('click', () => startTune(t)); list.append(b);
       });
+      $('tunesIntro').textContent = I().drums ? 'Listen to the beat once, then play it twice. Hit each pad as its ring closes.' : I().chords ? 'Tap the glowing chord, then strum. The words show where you are.' : 'The next string glows. Pluck it and the tune moves on, with the words to follow.';
       open('tunes');
     });
     $('remixBtn').addEventListener('click', () => {
@@ -1251,7 +1415,7 @@
       hint(`Your own ${src.name.toLowerCase()}. Tap notes to add or remove strings.`, 4500);
     });
     $('undoBtn').addEventListener('click', () => { const live = S.strings.filter((s) => !s.dying); if (live.length) removeString(live[live.length - 1]); });
-    $('guideExit').addEventListener('click', () => { S.guide = null; endGuideUI(); refreshHint(); });
+    $('guideExit').addEventListener('click', () => { S.guide = null; endGuideUI(); stopPlayback(); refreshHint(); });
     function afterTrust() { if (!save.inst) { renderPicker(); open('picker'); } }
     $('trustYes').addEventListener('click', () => { closeAll(); Track.ev('camera_yes'); airOn(); afterTrust(); });
     $('airBtn').addEventListener('click', () => { stopDemo(); $('offer').classList.remove('show'); if (S.air) { airOff(); refreshHint(); } else { Track.ev('camera_prompt', { from: 'button' }); open('trust'); } });
@@ -1426,7 +1590,7 @@
     let last = performance.now();
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      trackHands(now); runDemo(now);
+      trackHands(now); runDemo(now); beatTick(now);
       if (S.mode === 'build' && save.inst === 'custom') {
         const ptrs = [...S.pointers.values()];
         const hands = [...S.hands.values()].filter((h) => now - h.seen < 250 && now - h.born > 250);
@@ -1437,7 +1601,7 @@
       if (save.inst === 'sitar' && save.drone && Sound.ctx && !Sound.muted && now > S.nextDrone) {
         const pat = [43, 48, 48, 36]; Sound.pluck(hz(pat[S.droneI++ % 4]), 0.35, S.droneI % 2 ? -0.4 : 0.4, 'sitar', 0.35); S.nextDrone = now + 1150;
       }
-      drawBackground(now, dt); drawPads(now);
+      drawBackground(now, dt); drawPads(now); drawBeatCues(now);
       S.strings = S.strings.filter((st) => drawString(st, now, dt));
       drawEmpty(now); drawStretchGhost(now); drawStretch(now); drawTouch(now); drawHands(now); drawDemoCursor(now); drawFx(dt); drawFlash(now);
       requestAnimationFrame(frame);
