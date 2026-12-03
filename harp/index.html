@@ -59,6 +59,13 @@
     @media (max-width: 420px) { .guide { top: calc(max(12px, var(--st)) + 50px); left: 12px; transform: none; max-width: calc(100vw - 24px); } }
 
     .chords { position: fixed; left: 10px; top: 45%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 10px; padding-top: 20px; }
+    .pedals { position: fixed; z-index: 10; left: 12px; right: 12px; top: calc(max(12px, var(--st)) + 70px); display: flex; gap: 6px; justify-content: center; }
+    .pedals button { flex: 1; max-width: 96px; height: 38px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(180deg, rgba(30,41,59,.9), rgba(8,14,28,.9)); color: var(--muted); font: 700 11.5px ui-monospace, Menlo, monospace; letter-spacing: .04em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .pedals button i { width: 7px; height: 7px; border-radius: 50%; background: #334155; }
+    .pedals button.on { color: #fff; border-color: var(--k); box-shadow: 0 0 14px color-mix(in srgb, var(--k) 45%, transparent); }
+    .pedals button.on i { background: var(--k); box-shadow: 0 0 8px var(--k); }
+    .pedals [data-fx=crunch] { --k: #fb923c; } .pedals [data-fx=metal] { --k: #f43f5e; } .pedals [data-fx=chorus] { --k: #67e8f9; } .pedals [data-fx=delay] { --k: #a78bfa; }
+    body.guiding .pedals { top: calc(max(12px, var(--st)) + 118px); }
     .chords::before { content: 'CHORDS'; position: absolute; top: 0; left: 0; right: 0; text-align: center; font: 600 9.5px ui-monospace, Menlo, monospace; letter-spacing: .14em; color: var(--muted); }
     .chords button { width: clamp(44px, calc(42dvh / 5 - 14px), 56px); height: clamp(44px, calc(42dvh / 5 - 14px), 56px); border-radius: 16px; border: 1px solid rgba(103,232,249,.28); background: rgba(8,22,40,.6); font-size: 16px; font-weight: 700; transition: transform .12s var(--ease), background .2s, border-color .2s; }
     .chords button:active { transform: scale(.93); }
@@ -81,7 +88,7 @@
     .rec .dot { transition: all .25s var(--ease); }
     .rec.on .dot { rx: 4; }
     .rec { position: relative; }
-    .rec-time { position: fixed; z-index: 13; left: 50%; top: calc(max(12px, var(--st)) + 94px); transform: translateX(-50%); font: 600 12px ui-monospace, Menlo, monospace; color: #fecdd3; background: rgba(60,8,20,.6); border: 1px solid rgba(251,113,133,.5); border-radius: 8px; padding: 3px 7px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
+    .rec-time { position: fixed; z-index: 13; left: 50%; top: calc(max(12px, var(--st)) + 118px); transform: translateX(-50%); font: 600 12px ui-monospace, Menlo, monospace; color: #fecdd3; background: rgba(60,8,20,.6); border: 1px solid rgba(251,113,133,.5); border-radius: 8px; padding: 3px 7px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
     .rec.on .rec-time { opacity: 1; }
     .left-slot { justify-self: start; display: flex; gap: 8px; align-items: center; }
     .right-slot { justify-self: end; display: flex; gap: 8px; align-items: center; }
@@ -164,6 +171,9 @@
   <div id="guide" class="guide glassy hidden"><b id="guideName"></b><span id="guideStep" class="mono"></span><button id="guideExit">Exit</button></div>
   <div id="lyric" class="lyric hidden"></div>
   <div id="chords" class="chords hidden"></div>
+  <div id="pedals" class="pedals hidden">
+    <button data-fx="crunch"><i></i>Crunch</button><button data-fx="metal"><i></i>Metal</button><button data-fx="chorus"><i></i>Chorus</button><button data-fx="delay"><i></i>Delay</button>
+  </div>
   <div id="hint" class="hint" aria-live="polite"></div>
 
   <div class="bar">
@@ -284,7 +294,8 @@
         tunes: [
           { name: 'Garage rock', tag: 'E5 G5 A5 · the classic rock move', type: 'chords', seq: ['E5', 'G5', 'A5', 'E5', 'G5', 'A5', 'D5', 'E5'] },
           { name: 'Twelve-bar boogie', tag: 'A5 D5 E5 · blues in A', type: 'chords', seq: ['A5', 'A5', 'D5', 'A5', 'E5', 'D5', 'A5', 'E5'] },
-          { name: 'Stadium anthem', tag: 'Big, slow and loud', type: 'chords', seq: ['G5', 'D5', 'E5', 'C5', 'G5', 'D5', 'C5', 'G5'] }
+          { name: 'Stadium anthem', tag: 'Big, slow and loud', type: 'chords', seq: ['G5', 'D5', 'E5', 'C5', 'G5', 'D5', 'C5', 'G5'] },
+          { name: 'Heavy riff', tag: 'Switch on Metal first 🤘', type: 'chords', seq: ['E5', 'E5', 'G5', 'A5', 'E5', 'E5', 'C5', 'D5'], fx: 'metal' }
         ]
       },
       harp: {
@@ -401,14 +412,21 @@
         this.bus = ctx.createGain(); this.bus.gain.value = 0.85; this.bus.connect(lim);
         this.rev = ctx.createGain(); const conv = ctx.createConvolver(); conv.buffer = this.impulse(2.6, 3);
         const wet = ctx.createGain(); wet.gain.value = 0.3; this.rev.connect(conv); conv.connect(wet); wet.connect(lim);
-        // Electric guitar amp: drive, then a speaker-cabinet tone
-        this.amp = ctx.createGain(); this.amp.gain.value = 2.4;
-        const ws = ctx.createWaveShaper(), n = 2048, curve = new Float32Array(n), k = 26; for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); } ws.curve = curve; ws.oversample = '4x';
-        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
-        const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 850; mid.Q.value = 0.8; mid.gain.value = 4;
-        const cab = ctx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 4600; cab.Q.value = 0.7;
-        const post = ctx.createGain(); post.gain.value = 0.16; const ampWet = ctx.createGain(); ampWet.gain.value = 0.18;
-        this.amp.connect(hp); hp.connect(ws); ws.connect(mid); mid.connect(cab); cab.connect(post); post.connect(this.bus); post.connect(ampWet); ampWet.connect(this.rev);
+        // Electric guitar rig: drive pedal, speaker-cabinet tone, then chorus and delay
+        this.amp = ctx.createGain();
+        const fx = this.fx = { ws: ctx.createWaveShaper(), hp: ctx.createBiquadFilter(), mid: ctx.createBiquadFilter(), cab: ctx.createBiquadFilter(), post: ctx.createGain() };
+        fx.ws.oversample = '4x'; fx.hp.type = 'highpass'; fx.mid.type = 'peaking'; fx.mid.Q.value = 0.8; fx.cab.type = 'lowpass'; fx.cab.Q.value = 0.7;
+        this.amp.connect(fx.hp); fx.hp.connect(fx.ws); fx.ws.connect(fx.mid); fx.mid.connect(fx.cab); fx.cab.connect(fx.post); fx.post.connect(this.bus);
+        const ampWet = ctx.createGain(); ampWet.gain.value = 0.16; fx.post.connect(ampWet); ampWet.connect(this.rev);
+        // Chorus: a short delay swept by a slow wobble
+        fx.chDelay = ctx.createDelay(0.05); fx.chDelay.delayTime.value = 0.018; fx.chWet = ctx.createGain(); fx.chWet.gain.value = 0;
+        const lfo = ctx.createOscillator(), depth = ctx.createGain(); lfo.frequency.value = 0.9; depth.gain.value = 0.004; lfo.connect(depth); depth.connect(fx.chDelay.delayTime); lfo.start();
+        fx.post.connect(fx.chDelay); fx.chDelay.connect(fx.chWet); fx.chWet.connect(this.bus);
+        // Delay: dotted-eighth echoes that darken as they repeat
+        fx.dl = ctx.createDelay(1.5); fx.dl.delayTime.value = 0.34; const fb = ctx.createGain(); fb.gain.value = 0.38; const dark = ctx.createBiquadFilter(); dark.type = 'lowpass'; dark.frequency.value = 3200;
+        fx.dlWet = ctx.createGain(); fx.dlWet.gain.value = 0;
+        fx.post.connect(fx.dl); fx.dl.connect(dark); dark.connect(fb); fb.connect(fx.dl); dark.connect(fx.dlWet); fx.dlWet.connect(this.bus); fx.dlWet.connect(ampWet);
+        this.setFx(save.fx || {});
         this.resume();
         try { if (save.inst && INSTS[save.inst]) this.loadSamples(INSTS[save.inst].kind); } catch (_) {}
       },
@@ -524,6 +542,15 @@
         else if (type === 'ride') { metal(0.85, 0.2, 6500); noise(0.4, 0.12, 'highpass', 8000); tone('sine', 2350, 2300, 0.5, 0.6, 0.06); }
         else { const f = { tom1: 230, tom2: 170, floor: 112 }[type] || 160; tone('sine', f * 1.5, f, 0.18, 0.55, 0.95); noise(0.04, 0.2, 'lowpass', 2400); }
         setTimeout(() => { try { node.disconnect(); wet.disconnect(); } catch (_) {} }, 2500);
+      },
+      // Pedals: drive is clean, crunch or metal; chorus and delay switch on and off
+      setFx(f) {
+        if (!this.ctx || !this.fx) return; const fx = this.fx, t = this.ctx.currentTime, drive = f.drive || 'crunch';
+        const P = { clean: { k: 3, pre: 1.1, hp: 80, mid: 1, cab: 6500, post: 0.26 }, crunch: { k: 26, pre: 2.4, hp: 90, mid: 4, cab: 4600, post: 0.16 }, metal: { k: 220, pre: 6, hp: 130, mid: -7, cab: 5600, post: 0.16 } }[drive];
+        const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; c[i] = (1 + P.k) * x / (1 + P.k * Math.abs(x)); } fx.ws.curve = c;
+        this.amp.gain.setTargetAtTime(P.pre, t, 0.02); fx.hp.frequency.value = P.hp; fx.mid.frequency.value = drive === 'metal' ? 750 : 850; fx.mid.gain.value = P.mid; fx.cab.frequency.value = P.cab; fx.post.gain.setTargetAtTime(P.post, t, 0.02);
+        fx.chWet.gain.setTargetAtTime(f.chorus ? 0.6 : 0, t, 0.05);
+        fx.dlWet.gain.setTargetAtTime(f.delay ? 0.42 : 0, t, 0.05);
       },
       // Tabla, modelled: the right drum (dayan) rings in near-harmonic overtones, the left (bayan) is deep with a pitch bend
       tabla(k, vel = 0.8, pan = 0) {
@@ -791,6 +818,18 @@
       if (i >= 0) save.customChords.splice(i, 1); else if (save.customChords.length >= 6) { hint('Up to 6 chords. Tap one to remove it first', 2500); return; } else save.customChords.push(name);
       persist(); renderTray(); renderChords(); relayout(); Track.ev('chord_set', { n: save.customChords.length });
     }
+    function renderPedals() {
+      const show = I().kind === 'electric' && S.mode === 'play'; $('pedals').classList.toggle('hidden', !show); if (!show) return;
+      const f = save.fx || {}, drive = f.drive || 'crunch';
+      document.querySelectorAll('#pedals button').forEach((b) => { const k = b.dataset.fx; b.classList.toggle('on', k === 'crunch' || k === 'metal' ? drive === k : !!f[k]); });
+    }
+    $('pedals').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return; Sound.init(); const k = b.dataset.fx, f = save.fx = save.fx || {};
+      if (k === 'crunch' || k === 'metal') f.drive = (f.drive || 'crunch') === k ? 'clean' : k; else f[k] = !f[k];
+      Sound.setFx(f); persist(); renderPedals(); Track.ev('fx_set', { drive: f.drive || 'crunch', chorus: !!f.chorus, delay: !!f.delay });
+      const d = f.drive || 'crunch';
+      hint(k === 'metal' && d === 'metal' ? 'Metal on. Try E5 then G5 and A5 with fast strums 🤘' : k === 'crunch' && d === 'crunch' ? 'Crunch on: classic rock' : (k === 'crunch' || k === 'metal') ? 'Clean tone' : f[k] ? `${b.textContent} on` : `${b.textContent} off`, 2500);
+    });
     function renderChords() {
       const box = $('chords'); box.textContent = '';
       box.classList.toggle('hidden', !hasChords() || S.mode !== 'play');
@@ -926,6 +965,7 @@
       S.guide = { ...t, i: 0, strums: 0, t0: performance.now() }; Track.ev('tune_start', { tune: t.name });
       document.body.classList.add('guiding'); $('guide').classList.remove('hidden'); $('guideName').textContent = t.name;
       if (t.type === 'chords') selectChord(null);
+      if (t.fx && I().kind === 'electric') { save.fx = { ...(save.fx || {}), drive: t.fx }; Sound.setFx(save.fx); renderPedals(); }
       if (t.type === 'beat') startBeat(S.guide);
       if (t.type === 'lesson') { S.guide.got = 0; setMode('build', true); hint(t.say); if (t.goal === 'air' && !S.air) setTimeout(() => open('trust'), 500); }
       if (t.build) {
@@ -1230,7 +1270,7 @@
       if (save.inst !== 'custom') m = 'play';
       S.mode = m; document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
       updateBar();
-      $('chords').classList.toggle('hidden', !hasChords() || m !== 'play');
+      $('chords').classList.toggle('hidden', !hasChords() || m !== 'play'); renderPedals();
       if (!quiet) refreshHint(5000);
     }
     $('editBtn').addEventListener('click', () => { Sound.init(); stopDemo(); setMode('build'); Track.ev('build_open'); });
