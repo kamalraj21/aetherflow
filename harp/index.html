@@ -168,6 +168,9 @@
     .media video { display: block; width: 100%; max-height: 56dvh; object-fit: contain; }
     .actions { display: flex; gap: 8px; margin-top: 12px; }
     .actions .btn { margin-top: 0; }
+    .steps { margin: 0 0 4px; padding-left: 22px; font-size: 14.5px; line-height: 1.5; }
+    .steps li { margin: 7px 0; }
+    .card p.cap-line { margin: 12px 0 0; font-size: 13.5px; }
     a { color: var(--c); }
   </style>
 </head>
@@ -262,6 +265,16 @@
     </div>
   </div>
 
+  <div id="camHelp" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="camHelpTitle">
+    <div class="card">
+      <h2 id="camHelpTitle">The camera is blocked</h2>
+      <p id="camHelpText"></p>
+      <ol id="camHelpSteps" class="steps"></ol>
+      <button class="btn primary" id="camRetry">Try again</button>
+      <button class="btn" id="camTouch">Keep using touch</button>
+    </div>
+  </div>
+
   <div id="menu" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Menu">
     <div class="card">
       <div class="row" style="border-top:0"><div>Air mode<small id="airState">Off · play with touch</small></div><button class="pill-btn" id="airToggle">Turn on</button></div>
@@ -277,8 +290,11 @@
 
   <div id="cap" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Your clip">
     <div class="card">
+      <h2>Your clip is ready</h2>
       <div class="media"><video id="capVid" playsinline loop controls></video></div>
-      <div class="actions"><button class="btn primary" id="capShare" style="margin-top:0">Share</button><button class="btn" id="capSave">Save</button><button class="btn" data-close>Close</button></div>
+      <p class="cap-line" id="capLine"></p>
+      <div class="actions"><button class="btn primary" id="capShare">Share clip</button><button class="btn primary hidden" id="capLink">Share link</button><button class="btn" id="capSave">Save</button></div>
+      <button class="btn" data-close>Close</button>
     </div>
   </div>
 
@@ -1430,11 +1446,49 @@
         if (!S.tracker) {
           showHands(true, false, 'LOADING HAND TRACKING');
           try { await loadTracker(); }
-          catch (e) { console.warn(e); Track.ev('tracker_fail'); airOff(); hint('Hand tracking couldn’t load. Check your connection and try again.', 4500); return; }
+          catch (e) { console.warn(e); Track.ev('tracker_fail'); airOff(); camHelp('tracker'); return; }
         }
         showHands(true, false, 'SHOW A HAND'); refreshHint(6000); updateBar(); Track.ev('air_on');
-      } catch (e) { console.warn(e); Track.ev('camera_fail', { err: (e && e.name) || 'error' }); airOff(); hint('The camera didn’t start, so keep playing with touch.', 3500); }
+      } catch (e) {
+        console.warn(e); const err = (e && e.name) || 'error'; Track.ev('camera_fail', { err }); airOff();
+        if (err === 'NotAllowedError' || err === 'SecurityError') camHelp('blocked');
+        else if (err === 'NotReadableError' || err === 'AbortError' || err === 'TrackStartError') camHelp('busy');
+        else if (err === 'NotFoundError' || err === 'OverconstrainedError' || err === 'DevicesNotFoundError') camHelp('nocam');
+        else hint('The camera didn’t start, so keep playing with touch.', 3500);
+      }
     }
+    // Camera help: the camera failed for a reason the player can fix, so say how
+    function browserKind() {
+      const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ios) return /CriOS/.test(ua) ? 'ios-chrome' : /FxiOS/.test(ua) ? 'ios-firefox' : /EdgiOS|OPiOS|GSA\//.test(ua) ? 'ios-other' : 'ios-safari';
+      if (/Android/.test(ua)) return /Firefox/.test(ua) ? 'android-firefox' : /SamsungBrowser/.test(ua) ? 'android-samsung' : 'android-chrome';
+      return 'desktop';
+    }
+    const CAM_STEPS = {
+      'ios-safari': ['Tap the aA button in the address bar.', 'Tap Website Settings.', 'Set Camera to Allow, then tap Try again below.'],
+      'ios-chrome': ['Open your iPhone’s Settings app.', 'Scroll down and tap Chrome.', 'Turn on Camera, then come back and tap Try again.'],
+      'ios-firefox': ['Open your iPhone’s Settings app.', 'Scroll down and tap Firefox.', 'Turn on Camera, then come back and tap Try again.'],
+      'ios-other': ['Open your iPhone’s Settings app.', 'Find this browser in the list and tap it.', 'Turn on Camera, then come back and tap Try again.'],
+      'android-chrome': ['Tap the icon to the left of the web address.', 'Tap Permissions, then turn on Camera.', 'Come back and tap Try again.'],
+      'android-samsung': ['Tap the lock icon to the left of the web address.', 'Tap Permissions, then allow Camera.', 'Come back and tap Try again.'],
+      'android-firefox': ['Tap the lock icon to the left of the web address.', 'Allow the camera, or clear this site’s permissions.', 'Come back and tap Try again.'],
+      'desktop': ['Click the camera or lock icon in the address bar.', 'Allow the camera for this site.', 'Click Try again.'],
+    };
+    function camHelp(kind) {
+      const b = browserKind();
+      const copy = {
+        blocked: ['The camera is blocked', 'Air mode needs your camera to see your hands. It stays on this phone, and nothing is recorded or sent. To allow it:', CAM_STEPS[b]],
+        busy: ['The camera is busy', 'Another app is using the camera. Close any video call or camera app, then try again.', []],
+        nocam: ['No front camera found', 'Air mode needs a front camera. You can keep playing with touch.', []],
+        tracker: ['Hand tracking didn’t load', 'It needs a one-time download. Check your connection, then try again.', []],
+      }[kind];
+      $('camHelpTitle').textContent = copy[0]; $('camHelpText').textContent = copy[1];
+      const ol = $('camHelpSteps'); ol.textContent = ''; copy[2].forEach((s) => { const li = document.createElement('li'); li.textContent = s; ol.append(li); });
+      ol.classList.toggle('hidden', !copy[2].length); $('camRetry').classList.toggle('hidden', kind === 'nocam');
+      S.camHelpKind = kind; open('camHelp'); Track.ev('camera_help', { kind, browser: b });
+    }
+    $('camRetry').addEventListener('click', () => { closeAll(); Track.ev('camera_retry', { kind: S.camHelpKind, browser: browserKind() }); airOn(); });
+    $('camTouch').addEventListener('click', () => { closeAll(); refreshHint(); });
     function airOff() { S.air = false; S.cameraOn = false; S.hands.clear(); const st = video.srcObject; if (st) st.getTracks().forEach((t) => t.stop()); video.srcObject = null; updateAirUI(); }
     function showHands(visible, on, text) { $('hands').classList.toggle('hidden', !visible); $('hands').classList.toggle('on', on); $('handsText').textContent = text; }
     function updateAirUI() {
@@ -1847,7 +1901,9 @@
         open('cap'); capFile = new File([blob], name, { type }); capUrl = URL.createObjectURL(blob);
         $('capVid').src = capUrl; $('capVid').play().catch(() => {});
         let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [capFile] })); } catch (_) {}
-        $('capShare').classList.toggle('hidden', !ok);
+        $('capShare').classList.toggle('hidden', !ok); $('capLink').classList.toggle('hidden', ok);
+        $('capLine').textContent = `Your message: “${shareText().split('\n')[0]}” with a link to play.`;
+        Track.ev('clip_ready', { can_share_file: ok, can_share: !!navigator.share });
       };
       $('recTime').textContent = '● 0:00'; rec.start(); recStart = performance.now(); Track.ev('rec_start'); recAir = S.air; $('recBtn').classList.add('on'); hint('Recording. Build, play, then tap the button again to stop.', 3000); let warned = false;
       recTimer = setInterval(() => { if (S.air) recAir = true; const sec = (performance.now() - recStart) / 1000, k = sec / MAX_CLIP; $('recTime').textContent = `● ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; if (!warned && MAX_CLIP - sec < 15) { warned = true; hint('15 seconds of recording left', 2500); } $('recArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - Math.min(1, k)))); if (k >= 1) stopRec(); }, 100);
@@ -1862,6 +1918,11 @@
     }
     function saveCap() { if (!capUrl) return; Track.ev('clip_save'); const a = document.createElement('a'); a.href = capUrl; a.download = capFile.name; document.body.append(a); a.click(); a.remove(); }
     $('capSave').addEventListener('click', saveCap);
+    $('capLink').addEventListener('click', async () => {
+      Track.ev('link_share_tap'); const text = shareText();
+      if (navigator.share) { try { await navigator.share({ title: 'Air Instruments', text }); Track.ev('link_shared'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text); Track.ev('link_copied'); hint('Link copied. Paste it with your clip.', 3000); } catch (_) { hint('Save the clip, then share it with this link: ' + text.split('\n').pop(), 6000); }
+    });
     $('capShare').addEventListener('click', async () => { Track.ev('clip_share_tap'); try { await navigator.share({ files: [capFile], title: 'Air Instruments', text: shareText() }); Track.ev('clip_shared'); } catch (e) { if (e && e.name !== 'AbortError') saveCap(); } });
 
     // Loop & lifecycle
