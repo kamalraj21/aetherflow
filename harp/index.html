@@ -256,7 +256,7 @@
     <div class="card">
       <h2 id="trustTitle">Play in the air</h2>
       <p>Your front camera lets your real hands touch the strings. Here's exactly what it does:</p>
-      <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg><span>It only looks for where your hands are. It doesn't recognise faces.</span></div>
+      <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 10-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 013.15 0v1.5m-3.15 0l.075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 013.15 0V15M6.9 7.575a1.575 1.575 0 10-3.15 0v8.175a6.75 6.75 0 006.75 6.75h2.018a5.25 5.25 0 003.712-1.538l1.732-1.732a5.25 5.25 0 001.538-3.712l.003-2.024a.668.668 0 01.198-.471 1.575 1.575 0 10-2.228-2.228 3.818 3.818 0 00-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0116.35 15"/></svg><span>It only finds your hands and your outline, and shows you as a grey silhouette. It doesn't recognise faces.</span></div>
       <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.5 10.677a2 2 0 002.823 2.823M7.362 7.561C5.68 8.74 4.279 10.42 3 12c1.889 2.991 5.282 6 9 6 1.55 0 3.043-.523 4.395-1.35M12 6c4.008 0 6.701 3.158 9 6a15.66 15.66 0 01-1.078 1.5"/></svg><span>Nothing is recorded, saved or sent anywhere. The video never leaves this phone.</span></div>
       <div class="promise"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg><span>You can switch back to touch at any time by tapping Air.</span></div>
       <p style="margin:10px 0 0;font-size:13px">Tip: lean your phone against something at chest height and step back a little.</p>
@@ -1428,9 +1428,60 @@
 
     // Air mode (MediaPipe hand tracking, on this phone)
     let lastVT = -1, lastDetect = 0;
+    let visionMod = null, visionFiles = null;
+    async function visionBase() {
+      if (!visionMod) { visionMod = await import(`${MP}/vision_bundle.mjs`); visionFiles = await visionMod.FilesetResolver.forVisionTasks(`${MP}/wasm`); }
+      return [visionMod, visionFiles];
+    }
+    // Outline view: a person-outline model turns the camera into a grey silhouette, so you never see a raw selfie.
+    const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+    async function loadSegmenter() {
+      S.segLoading = true;
+      try {
+        const [vision, files] = await visionBase();
+        const o = (delegate) => ({ baseOptions: { modelAssetPath: SEG_MODEL, delegate }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true });
+        try { S.seg = await vision.ImageSegmenter.createFromOptions(files, o('GPU')); }
+        catch (_) { S.seg = await vision.ImageSegmenter.createFromOptions(files, o('CPU')); }
+      } catch (e) { console.warn(e); S.seg = null; S.segFail = true; Track.ev('seg_fail'); }
+      S.segLoading = false;
+    }
+    const sil = { cv: document.createElement('canvas'), src: document.createElement('canvas'), last: 0, ready: false };
+    function updateSilhouette(now) {
+      if (!S.air || video.readyState < 2) return;
+      if (now - sil.last < (isMobile ? 66 : 40)) return;
+      const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+      sil.last = now;
+      const W = isMobile ? 192 : 256, H = Math.round(W * vh / vw), N = W * H;
+      if (sil.src.width !== W || sil.src.height !== H) {
+        sil.src.width = sil.cv.width = W; sil.src.height = sil.cv.height = H;
+        sil.sctx = sil.src.getContext('2d', { willReadFrequently: true }); sil.cctx = sil.cv.getContext('2d');
+        sil.img = sil.cctx.createImageData(W, H); sil.mask = new Float32Array(N); sil.hasMask = false;
+      }
+      sil.sctx.drawImage(video, 0, 0, W, H);
+      const px = sil.sctx.getImageData(0, 0, W, H).data, out = sil.img.data, mk = sil.mask;
+      if (S.seg) {
+        try {
+          S.seg.segmentForVideo(video, now, (r) => {
+            const cm = r && r.confidenceMasks && r.confidenceMasks[0]; if (!cm) return;
+            const a = cm.getAsFloat32Array(), mw = cm.width, mh = cm.height, k = sil.hasMask ? 0.6 : 1;
+            for (let y = 0; y < H; y++) { const row = ((y * mh / H) | 0) * mw; for (let x = 0; x < W; x++) { const i = y * W + x; mk[i] += (a[row + ((x * mw / W) | 0)] - mk[i]) * k; } }
+            sil.hasMask = true;
+          });
+        } catch (_) {}
+      }
+      for (let i = 0, p = 0; i < N; i++, p += 4) {
+        const lum = 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
+        let v;
+        if (sil.hasMask) {
+          const m = mk[i], a = m <= 0.3 ? 0 : m >= 0.75 ? 1 : ((m - 0.3) / 0.45) ** 2 * (3 - 2 * ((m - 0.3) / 0.45));
+          v = 5 + (38 + lum * 0.42) * a + 220 * a * (1 - a); // body grey, soft bright rim at the edge
+        } else v = Math.max(0, (lum - 50) * 0.9); // no outline model: dim high-contrast grey
+        out[p] = v * 0.93; out[p + 1] = v * 0.97; out[p + 2] = v; out[p + 3] = 255;
+      }
+      sil.cctx.putImageData(sil.img, 0, 0); sil.ready = true;
+    }
     async function loadTracker() {
-      const vision = await import(`${MP}/vision_bundle.mjs`);
-      const files = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
+      const [vision, files] = await visionBase();
       const opts = (delegate) => ({ baseOptions: { modelAssetPath: HAND_MODEL, delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.55, minTrackingConfidence: 0.5 });
       try { S.tracker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
       catch (_) { S.tracker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
@@ -1448,6 +1499,7 @@
           try { await loadTracker(); }
           catch (e) { console.warn(e); Track.ev('tracker_fail'); airOff(); camHelp('tracker'); return; }
         }
+        if (!S.seg && !S.segFail && !S.segLoading) loadSegmenter();
         showHands(true, false, 'SHOW A HAND'); refreshHint(6000); updateBar(); Track.ev('air_on');
       } catch (e) {
         console.warn(e); const err = (e && e.name) || 'error'; Track.ev('camera_fail', { err }); airOff();
@@ -1489,7 +1541,7 @@
     }
     $('camRetry').addEventListener('click', () => { closeAll(); Track.ev('camera_retry', { kind: S.camHelpKind, browser: browserKind() }); airOn(); });
     $('camTouch').addEventListener('click', () => { closeAll(); refreshHint(); });
-    function airOff() { S.air = false; S.cameraOn = false; S.hands.clear(); const st = video.srcObject; if (st) st.getTracks().forEach((t) => t.stop()); video.srcObject = null; updateAirUI(); }
+    function airOff() { S.air = false; S.cameraOn = false; S.hands.clear(); sil.ready = false; sil.hasMask = false; const st = video.srcObject; if (st) st.getTracks().forEach((t) => t.stop()); video.srcObject = null; updateAirUI(); }
     function showHands(visible, on, text) { $('hands').classList.toggle('hidden', !visible); $('hands').classList.toggle('on', on); $('handsText').textContent = text; }
     function updateAirUI() {
       $('airToggle').textContent = S.air ? 'Turn off' : 'Turn on';
@@ -1548,9 +1600,8 @@
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       const m = S.air && S.cameraOn && video.readyState >= 2 ? camMap() : null;
       if (m) {
-        ctx.save(); ctx.translate(S.w, 0); ctx.scale(-1, 1); ctx.drawImage(video, m.ox, m.oy, m.vw * m.s, m.vh * m.s); ctx.restore();
-        ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = 0.85; ctx.fillStyle = '#1b5d8c'; ctx.fillRect(0, 0, S.w, S.h);
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(2,8,20,.42)'; ctx.fillRect(0, 0, S.w, S.h);
+        ctx.fillStyle = '#040608'; ctx.fillRect(0, 0, S.w, S.h);
+        if (sil.ready) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.translate(S.w, 0); ctx.scale(-1, 1); ctx.drawImage(sil.cv, m.ox, m.oy, m.vw * m.s, m.vh * m.s); ctx.restore(); }
         const v = ctx.createRadialGradient(S.w / 2, S.h * 0.45, Math.min(S.w, S.h) * 0.25, S.w / 2, S.h / 2, Math.max(S.w, S.h) * 0.75);
         v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(1,4,12,.75)'); ctx.fillStyle = v; ctx.fillRect(0, 0, S.w, S.h);
         if (scanPat) { ctx.globalAlpha = 0.18; ctx.fillStyle = scanPat; ctx.fillRect(0, 0, S.w, S.h); ctx.globalAlpha = 1; }
@@ -1636,7 +1687,27 @@
       }
       ctx.globalAlpha = 1;
     }
+    const RED = '#ff4d5e';
+    function drawHandFrame(h, n) {
+      // Scanner-style marker: corner brackets, a palm ring with a crosshair, and a small label.
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const p of h.pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+      const pad = 14, L = 10; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = RED; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { ctx.moveTo(cx + sx * L, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + sy * L); }
+      ctx.stroke();
+      const ids = [0, 5, 9, 13, 17]; let px = 0, py = 0; for (const j of ids) { px += h.pts[j].x / 5; py += h.pts[j].y / 5; }
+      const r = (h.scale || 40) * 0.55;
+      ctx.globalAlpha = h.pinch ? 0.95 : 0.6; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py); ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5); ctx.stroke();
+      ctx.globalAlpha = 0.85; ctx.fillStyle = RED; ctx.font = "600 9px 'JetBrains Mono', ui-monospace, monospace"; ctx.textBaseline = 'bottom';
+      ctx.fillText(h.pinch ? '● GRIP' : 'HAND ' + String(n).padStart(2, '0'), x0, y0 - 3);
+      ctx.globalAlpha = 1;
+    }
     function drawHands(now) {
+      let n = 0;
+      if (S.air) for (const h of S.hands.values()) if (now - h.seen <= 300) drawHandFrame(h, ++n);
       ctx.globalCompositeOperation = 'lighter';
       for (const h of S.hands.values()) {
         if (now - h.seen > 300) continue;
@@ -1929,7 +2000,7 @@
     let last = performance.now();
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      trackHands(now); runDemo(now); beatTick(now);
+      trackHands(now); updateSilhouette(now); runDemo(now); beatTick(now);
       if (S.mode === 'build' && save.inst === 'custom') {
         const ptrs = [...S.pointers.values()];
         const hands = [...S.hands.values()].filter((h) => now - h.seen < 250 && now - h.born > 250);
